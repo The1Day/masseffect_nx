@@ -6,24 +6,26 @@ Updated: 2026-12-04
 
 **Both Switch build targets compile and link in CI.** The adapter now contains game-specific bootstrap, JNI/EA startup, external asset access, AudioTrack, GLES2 rendering, Switch input and a native frame loop.
 
-**A first physical-Switch launch is confirmed, but the game has not yet reached a verified menu.** The follow-up Atmosphère report records a Data Abort at donor offset `0x5F81E4` inside FreeType's `FT_Request_Size`. Stack reconstruction identifies the caller as `im::FreeTypeFont::C1(const char*, float)` after `FT_Set_Char_Size`, reached from `im::IFont::CreateDefaultFont()`. That factory hard-codes `/system/fonts/DroidSans.ttf`, which does not exist on Switch. The constructor does not check the `FT_New_Face` result before sizing the face, matching the crash location.
+**A first physical-Switch launch is confirmed, but the game has not yet reached a verified menu.** The earlier Data Abort at donor offset `0x5F81E4` in FreeType was caused by the missing Android system font `/system/fonts/DroidSans.ttf`. `main` redirects system-font requests to the game's `assets/published/fonts/EurostileLTStd.ttf`, and setup validates that font.
 
-`main` now follows the native-ARM reference's workaround: every `/system/fonts/*` request is redirected to the game-supplied `assets/published/fonts/EurostileLTStd.ttf`. Setup verifies the fallback font is present with the expected size. JNI handlers for the unhandled accelerometer, touch-surface and physical-keyboard methods from the preceding log are also registered. These fixes are committed but have not yet been retested on physical hardware.
+The latest Atmosphère dump is a different Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`. The typesetter calls `EA::Text::FontServer::GetFont(...)`, receives `NULL`, then dereferences it on the next instruction. The dump does not indicate a glyph-cache failure; the unresolved question is why the requested font cannot be resolved or loaded.
 
-## Latest successful main baseline build
+The previous `debug(7).log` also showed missing static `com/ea/games/Util` methods, an unregistered EASP-specific virtual keyboard delegate, and EASP looking for `resource_Android.cfg` under `WinSet/Package/` while the APK stores it in `EASP/WinSet/`. `main` now implements `Util.getPackage()`, `getContentPath()` and `getTotalMemory()`, registers the EASP keyboard delegate methods, and maps both incorrect config lookup variants to the actual APK asset. The latest code is cross-build verified; this EASP/font-loading fix still requires a hardware retest.
+
+## Latest successful main build
 
 | Item | Value |
 |---|---|
-| Main commit | `8c3cc71b449eb2a9d4b70f59cd66b98f26711d6d` |
-| Workflow | [GitHub Actions #97](https://github.com/The1Day/masseffect_nx/actions/runs/47220554718) |
+| Main commit | `11d46756bb359c0763c59e2181e2de6ed114c115` |
+| Workflow | [GitHub Actions #111](https://github.com/The1Day/masseffect_nx/actions/runs/47229610033) |
 | Conclusion | Success |
-| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47220554718/artifacts) |
-| Artifact ID | `15782310717` |
-| Artifact size | 6,503,413 bytes |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47229610033/artifacts) |
+| Artifact ID | `15786640207` |
+| Artifact size | 6,505,891 bytes |
 | Payload | `masseffect_nx.nsp` — 32-bit |
-| Launcher | `launcher/masseffect_nx.nro` — 64-bit |
+| Launcher | `masseffect_nx.nro` — 64-bit |
 
-CI #97 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload on `main`. It predates the FreeType system-font redirect and JNI delegate additions; the build for those fixes is tracked separately.
+CI #111 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. It contains the EASP `Util` methods, EASP keyboard delegate and resource-config path fix. It is a cross-build, not proof of a successful game menu.
 
 Relevant preceding successful builds:
 - [#75](https://github.com/The1Day/masseffect_nx/actions/runs/47086017392) — absolute external Android published-path normalization, NSP + NRO.
@@ -64,13 +66,13 @@ The local report does not prove a full manifest/version match, successful import
 
 ## Known runtime blockers / unverified work
 
-1. **System-font workaround:** verify on Switch that the fallback font opens and the application gets past the EA splash. The code now maps `/system/fonts/*` to the shipped Eurostile font; the latest crash was traced to the absent Android `DroidSans.ttf`.
-2. **First visible frame:** verify a non-black rendered game frame and main menu.
-3. **Asset path:** confirm EAIO and the game's resource manager read the expected `published/` root and load actual files.
-4. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions; the missing JNI methods from the previous trace are now registered but not hardware-tested.
-5. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
-6. **Gameplay and saves:** verify first mission, transitions, save/load and pause/resume.
-7. **Orientation / storage:** confirm the donor's orientation flag is acknowledged after present and the selected EAMIO writable root supports actual save/module-data creation.
+1. **EASP resource bootstrap:** verify the corrected `resource_Android.cfg` lookup opens the APK file and its two `PackedFile` entries (`Package/Android/EASP.package` and `EASP1.package`) load successfully.
+2. **Font lookup:** determine why `FontServer::GetFont()` returns `NULL` during `Typesetter::UpdateFontSelection()`; confirm the Android text style sheet loads and font faces are registered.
+3. **First visible frame:** verify a non-black rendered game frame and main menu.
+4. **Published assets:** confirm the game resource manager reads the expected `published/` root.
+5. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions; the previously missing JNI methods are now registered but not hardware-tested.
+6. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
+7. **Gameplay and saves:** verify first mission, transitions, save/load and pause/resume.
 
 ## Runtime test procedure
 
