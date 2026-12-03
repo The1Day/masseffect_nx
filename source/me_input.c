@@ -111,6 +111,10 @@ void me_input_poll(void) {
         return;
     }
     if (pad!=g_active_pad) {
+        if (g_active_pad) {
+            me_button_changes(0);
+            me_motion(0.0f,0.0f,0.0f,0.0f);
+        }
         debugPrintf("[me/input] active controller: %s\n",rt_pad_style_name(padGetStyleSet(pad)));
         g_active_pad=pad;
         g_previous_buttons=0;
@@ -120,4 +124,15 @@ void me_input_poll(void) {
     me_button_changes(buttons);
     me_motion(me_deadzone(sticks[0]),me_deadzone(sticks[1]),
               me_deadzone(sticks[2]),me_deadzone(sticks[3]));
+}
+
+void me_input_reset(void) {
+    if (g_active_pad) {
+        me_button_changes(0);
+        me_motion(0.0f,0.0f,0.0f,0.0f);
+    }
+    g_active_pad=NULL;
+    g_previous_buttons=0;
+    g_left_active=0;
+    g_right_active=0;
 }
