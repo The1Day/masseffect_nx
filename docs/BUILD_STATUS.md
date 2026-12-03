@@ -1,103 +1,88 @@
 # Build and verification status
 
+Updated: 2026-12-03
+
 ## Current state
 
-**M0: public source audit, external resources and native binary critical fingerprint verified. M1: generic 32-bit NSP build successful; NRO launcher awaits JPEG icon integration.** The runtime submodule, build scripts, port configuration and minimal adapter/config scaffold are in place.
+**Both Switch build targets compile and link in CI.** The adapter now contains game-specific bootstrap, JNI/EA startup, external asset access, AudioTrack, GLES2 rendering, Switch input and a native frame loop.
 
-The user ran `tools/audit_donor.py` locally and supplied its output. The APK contains the expected ARM32 `lib/armeabi/libMassEffect.so`; the external archive contains 1,180 `published/` files. The updated audit tool now checks the reference SHA-256 of the native library, searches the APK itself for `EAMCore.ini`, and verifies two sentinel asset sizes. The game files remain local and are not committed.
+**No run on a physical Nintendo Switch has been verified.** The project has not yet demonstrated a successful donor-library load on the console, a first game frame, audio playback, a working menu or gameplay. A successful build must not be reported as a game boot.
 
-| Check | Status | Evidence |
+## Latest reproducible build
+
+| Item | Value |
+|---|---|
+| Main commit | `5e723fff96b85f1dd407ae212e9dbba6737c2131` |
+| Workflow | [GitHub Actions #64](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697) |
+| Conclusion | Success |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697/artifacts) |
+| Artifact ID | `15706907852` |
+| Artifact size | 6,492,549 bytes |
+| Payload | `masseffect_nx.nsp` — 32-bit |
+| Launcher | `launcher/masseffect_nx.nro` — 64-bit |
+
+CI #64 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload.
+
+Relevant preceding successful builds:
+- [#63](https://github.com/The1Day/masseffect_nx/actions/runs/47083083816) — GLES2 cursor state restoration, NSP + NRO.
+- [#62](https://github.com/The1Day/masseffect_nx/actions/runs/47082746485) — GLES2 cursor overlay and 640×480 viewport, NSP + NRO.
+- [#61](https://github.com/The1Day/masseffect_nx/actions/runs/47082399255) — Nintendo Gamepad layout / pointer path, NSP + NRO.
+
+## Implemented and build-verified
+
+| Area | Current implementation | Verification boundary |
 |---|---|---|
-| Private GitHub repository and write access | Done | Repository verified |
-| Project documentation and source audit | Done | README and docs |
-| android32 current upstream revision identified | Done | `4b5e470a494c529ae77cd490c88a91bfe28828f3` |
-| Dead Space pinned runtime revision identified | Done | `50b352cfcf5979026789c25c85d058f55acb2b62` |
-| android32 port contract inspected | Done | `runtime.mk`, `rt_boot.h`, `dcr_setup.h`, `so_util.h`, `jni.h` |
-| Dead Space adapter structure inspected | Done | `ds_main.c`, `ds_loader.c`, `ds_java.c`, `ds_game.c`, `ds_assets.c`, `ds_audio.c` |
-| Mass Effect Vita startup/patch model inspected | Done | Selected loader, patch, audio, InputStream and CMake sources |
-| Linux Mass Effect startup reference inspected | Done | README, `src/main.cpp`, GPL-3.0 license |
-| android32 runtime submodule added | Done | `runtime` gitlink at `50b352c...` |
-| Payload/launcher build wrappers added | Done | Root and `launcher/` Makefiles/scripts |
-| Target APK/package configuration added | Scaffold | `source/port_config.h`; report confirms the configured library path and ARM32 ELF |
-| Adapter entry-point shell added | Scaffold | `source/me_main.c`; intentionally stops before loading game |
-| Runtime config loader added | Done | `source/dcr_config.c` |
-| Generic 32-bit NSP compile/link | <b>Passed in CI</b> | [Run 47043418711](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711) |
-| CI build artifact | Produced | [Artifacts](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711/artifacts) |
-| 64-bit NRO launcher build | Pending | User supplied a WebP icon; android32 launcher expects `icon.jpg`; conversion/commit still required |
-| Import table | Placeholder only | `source/imports.c` has zero imports; regenerate from exact donor with pinned `gen_imports.py` |
-| Local donor ELF audit | Done (report) | ARM32 ELF, 395 undefined symbols, 750 exports; see `docs/SOURCE_AUDIT.md` |
-| APK package/version manifest | Pending | `aapt` / `apkanalyzer` were unavailable |
-| Native library whole-file SHA-256 | Different from listed hash | Size matches; the reference supports unknown hashes when the 43-region fingerprint matches |
-| Native library critical-region SHA-256 | Passed | Actual `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5` matches reference exactly |
-| `EAMCore.ini` inside APK | Passed | Exact reference size and SHA-256 |
-| External assets archive layout | Passed at structural/sentinel level | 1,180 files; both reference sentinel sizes match |
-| Original game library load | Not implemented | — |
-| Main menu boot | Not run | — |
-| Switch hardware test | Not run | — |
-| Gameplay | Not run | — |
+| Shared runtime | android32 submodule at `50b352cfcf5979026789c25c85d058f55acb2b62` | Submodule checkout and cross-build pass |
+| Donor load path | `so_load`, relocation, import resolution, finalize, constructors, JNI_OnLoad | Compiles; not executed on Switch |
+| Imports | 218/218 non-GL imports bound; 177 GL imports delegated to GL layer | CI `gen_imports.py --check` passes |
+| JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO | Compiles; native calls not device-tested |
+| External data | APK EAMCore extraction and external published ZIP extraction | Setup code compiles; extraction not device-tested |
+| Asset JNI | InputStream, AssetManager, AssetFileDescriptor operations | Compiles; game resource access not device-tested |
+| Audio | AudioTrack JNI, PCM16 ring, 44.1 → 48 kHz resampling, audout pump, AudioCore init | Compiles; no Switch playback test |
+| Graphics | EGL window surface and GLES2 context; frame present; GLES2 cursor overlay | Compiles; no Switch frame/screenshot test |
+| Input | Switch keys, Gamepad generic-motion, d-pad touchscreen cursor, focus reset | Compiles; no physical input test |
+| Frame lifecycle | NativeOnCreate, NativeOnSurfaceCreated, NativeOnDrawFrame applet loop | Compiles; no game loop test |
 
-## Confirmed architectural findings
+## Donor and asset audit evidence
 
-- Dead Space NX pins android32 at `50b352c...`; this repository's `runtime/` submodule points to the same commit.
-- The port contract is `port_config.h`, `port_setup_plan`, `port_load(apk)`, `port_run()`, JNI tables and port-specific callbacks.
-- The common runtime handles boot/setup/APK discovery and shared ARM32 loader/JNI/platform services.
-- The game program is built as a 32-bit NSP. A separate 64-bit launcher NRO handles the forwarder/installation flow.
-- The Mass Effect native ARM reference owns the explicit game frame loop; this game is not an Android NativeActivity port.
-- Mass Effect has separate EA startup, asset, AudioCore and gamepad-input requirements. These remain to be implemented and verified on Switch.
+The user supplied a local audit report; the following values are from that report:
 
-## Evidence log
+- APK: 17,893,292 bytes; the local audit did not parse its Android manifest.
+- Native library: `lib/armeabi/libMassEffect.so`, 16,952,541 bytes, ELF32 ARM little-endian.
+- Native exports: 750; undefined symbols: 395.
+- ELF entry: `0x00098e90`; PT_LOAD span: 11,787,864 bytes.
+- Reference whole-file SHA-256 differs from this donor.
+- The combined digest of 43 critical regions matches the reference exactly: `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5`.
+- `assets/EAMCore.ini`: 3,119 bytes and exact reference SHA-256.
+- External archive: 1,184 entries; 1,180 under the package-specific `published/` tree; 553,649,300 uncompressed published bytes.
+- Both supplied sentinel resources match the expected sizes.
 
-### 2026-12-03 — generic NSP cross-build
+The local report does not prove a full manifest/version match, successful import resolution on device, or runtime compatibility. The APK's manifest is checked by android32 during boot; package/version confirmation from the exact user APK is still an explicit runtime checkpoint.
 
-- **Commit:** `bf2ee3d126f38837cd40403ec8362b9683a3e49a`
-- **Workflow:** [GitHub Actions run 47043418711](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711)
-- **Toolchain setup:** `libnx32` and `mesa32` downloaded successfully; android32 runtime submodule checked out.
-- **Result:** all adapter/runtime C and assembly translation units compiled; linker produced `masseffect_nx.elf`; the build script reported `built ... masseffect_nx.nsp`.
-- **Artifact:** [`masseffect_nx-build`](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711/artifacts), uploaded by the workflow.
-- **Scope:** generic stub only. This is not a game-library load, NRO launcher build, emulator test or Switch hardware test.
+## Known runtime blockers / unverified work
 
-### 2026-12-03 — public source audit and repository integration
+1. **First physical load:** verify ELF mapping, relocation and JNI_OnLoad on Switch.
+2. **EA startup:** confirm all four EA subsystem calls return without JNI exception or native fault.
+3. **Asset path:** confirm EAIO and the game's resource manager see the expected `published/` root and load actual files.
+4. **First frame:** verify EGL setup, NativeOnCreate, NativeOnSurfaceCreated and a non-black NativeOnDrawFrame.
+5. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions.
+6. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
+7. **Gameplay:** verify menu, first mission, transitions, saving and pause/resume.
 
-- **android32 current main:** `4b5e470a494c529ae77cd490c88a91bfe28828f3`
-- **android32 pinned baseline:** `50b352cfcf5979026789c25c85d058f55acb2b62`
-- **Dead Space NX:** `c04d636488bf0046141fbf3763272795d5cd3891`
-- **Mass Effect Vita:** `fdd0641b568a12712e82df2102d8235b27a4cfb2`
-- **Mass Effect native ARM:** `aab222fb38b44e5285483911b787712aade6e1b3`
-- **Result:** source audit committed; android32 submodule and non-functional adapter/build scaffold added.
+## Runtime test procedure
+
+Place the user's own APK and `assets.zip` in `/switch/masseffect_nx/`. The ZIP must contain `Android/data/com.ea.games.meinfiltrator_gamepad/published/`. Install the NSP/NRO from the latest artifact and run it on Switch.
+
+For the first test, retain:
+- `/switch/masseffect_nx/debug.log`
+- the last on-screen message or crash screen
+- whether the game reaches the first menu/frame
+
+These are the next evidence needed to progress beyond compile/link verification.
 
 ## Reporting rules
 
-- Distinguish source inspection, local donor validation, compilation, library loading, engine initialization, menu boot, gameplay and packaging.
-- Preserve exact failure output when a step fails.
-- Do not report a test as passed without a reproducible command or captured evidence.
-- Never infer compatibility from a successful compile alone.
-
-
-### 2026-12-03 — local donor audit report received
-
-- APK SHA-1 differs from the Linux reference APK SHA-1; this is not by itself proof of a different native library.
-- Expected `lib/armeabi/libMassEffect.so` is present, size 16,952,541 bytes, ELF32 ARM little-endian.
-- Audit lists 395 undefined global/weak symbols and 750 exported symbols, including the Gamepad generic-motion callback and the renderer surface-changed callback.
-- External ZIP contains 1,184 files, including 1,180 entries under the package-specific `Android/data/com.ea.games.meinfiltrator_gamepad/published/` tree.
-- Updated donor-audit tool adds the upstream reference SHA-256 comparison for the library, searches APK entries for `EAMCore.ini`, and checks the sizes of two required published files.
-- **Still not complete:** generated import closure, APK manifest verification, native load/relocation, JNI/EA startup, first frame, input/audio, and Switch hardware testing.
-
-
-### 2026-12-03 — second donor report and critical-region audit update
-
-- `assets/EAMCore.ini` found inside the APK: 3,119 bytes and exact reference SHA-256.
-- External `published/`: 1,180 files, 553,649,300 uncompressed bytes; both reference sentinel files match expected sizes.
-- `libMassEffect.so` has expected size but a different whole-file SHA-256 from the single reference build.
-- The reference validator includes a 43-region SHA-256 fallback for alternate binaries of the expected size/ELF identity. The audit utility now implements that exact ordered-region digest.
-- CI run [47053064291](https://github.com/The1Day/masseffect_nx/actions/runs/47053064291): audit utility validation passed; 32-bit NSP build and artifact upload succeeded. Launcher NRO was skipped because `launcher/icon.jpg` is still absent. Artifact ID `15693419314`.
-
-
-### 2026-12-03 — donor critical fingerprint confirmed
-
-- The updated local audit reports 43 critical regions.
-- Actual combined critical-region SHA-256: `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5`.
-- Reference combined critical-region SHA-256: identical.
-- Result: the native library passes the Linux ARM reference's donor validation (expected size + ARM ELF identity + matching critical fingerprint), even though the full-file SHA-256 differs.
-- This does not constitute a Switch load test or prove all imports/services are implemented.
-- The user supplied the launcher artwork as WebP. The pinned android32 launcher build expects `launcher/icon.jpg`; the icon must be converted without redesign before the NRO build can run.
-- CI run [47053064291](https://github.com/The1Day/masseffect_nx/actions/runs/47053064291) completed successfully for the 32-bit NSP; the separate launcher build was skipped while the JPEG icon was absent.
+- Distinguish donor/source analysis, compile/link, device load, JNI startup, first frame, menu, gameplay and long-run stability.
+- Never claim hardware success from a successful CI build.
+- Preserve the exact failing log and commit for each runtime issue.
+- Do not commit commercial APKs, `libMassEffect.so` or user assets.
