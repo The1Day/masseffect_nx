@@ -449,10 +449,16 @@ static jvalue me_platform_zero(JObj *self, const jvalue *args,
     return jv_i(0);
 }
 
+static jvalue me_platform_one(JObj *self, const jvalue *args,
+                               const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_i(1);
+}
+
 static jvalue me_application_version_code(JObj *self, const jvalue *args,
                                            const JMethod *method) {
     (void)self; (void)args; (void)method;
-    return jv_i(1058);
+    return jv_i(42);
 }
 
 static jvalue me_application_version(JObj *self, const jvalue *args,
@@ -466,19 +472,51 @@ static jvalue me_platform_string(JObj *self, const jvalue *args,
     (void)self; (void)args;
     const char *value = "";
     if (method) {
+        /* EAMCore uses this Android device profile to construct its
+         * subsystem modules. R800/sony selects the Xperia Play keyboard
+         * module that our Switch controls feed through KeyboardAndroid;
+         * the actual model remains Nintendo Switch. These are compatibility
+         * properties, not claims about physical Switch sensors/peripherals.
+         */
         if (!strcmp(method->name, "GetManufacturer"))
-            value = "Nintendo";
-        else if (!strcmp(method->name, "GetDeviceModel") ||
-                 !strcmp(method->name, "GetDeviceName"))
+            value = "sony";
+        else if (!strcmp(method->name, "GetDeviceName"))
+            value = "R800";
+        else if (!strcmp(method->name, "GetDeviceModel"))
             value = "Nintendo Switch";
         else if (!strcmp(method->name, "GetChipset"))
-            value = "NVIDIA Tegra";
+            value = "0";
+        else if (!strcmp(method->name, "GetFirmware"))
+            value = "1";
+        else if (!strcmp(method->name, "GetPhoneNumber") ||
+                 !strcmp(method->name, "GetDeviceSubscriberID"))
+            value = "0";
+        else if (!strcmp(method->name, "GetDeviceUniqueId"))
+            value = "-1";
+        else if (!strcmp(method->name, "GetDisplayCount") ||
+                 !strcmp(method->name, "GetPhysicalKeyboardCount") ||
+                 !strcmp(method->name, "GetVirtualKeyboardCount"))
+            value = "1";
+        else if (!strcmp(method->name, "GetLocationAvailable"))
+            value = "true";
+        else if (!strcmp(method->name, "IsBatteryStateAvailable"))
+            value = "0";
+        else if (!strcmp(method->name, "GetApiLevel"))
+            value = "19";
+        else if (!strcmp(method->name, "GetPlatformRawName") ||
+                 !strcmp(method->name, "GetPlatformStdName"))
+            value = "Android";
+        else if (!strcmp(method->name, "GetPlatformVersion"))
+            value = "4.4.4";
         else if (!strcmp(method->name, "GetProcessorArchitecture"))
             value = "armeabi-v7a";
+        else if (!strcmp(method->name, "GetLanguage") ||
+                 !strcmp(method->name, "GetLocale"))
+            value = "en";
+        else if (!strcmp(method->name, "GetTotalRAM"))
+            value = "-1";
         else if (!strcmp(method->name, "GetHardwareFloatingPointSupport"))
             value = "true";
-        /* Firmware, phone, subscriber ID, unique ID and locale are not
-         * exposed as Android-style strings by this port. Keep them empty. */
     }
     return jv_l(jni_str(value));
 }
@@ -683,8 +721,23 @@ const JMethodDef jni_method_defs[] = {
     { "com/ea/blast/SystemAndroidDelegate", "GetTouchScreenCount", "()I", me_platform_zero },
     { "com/ea/blast/SystemAndroidDelegate", "GetTrackBallCount", "()I", me_platform_zero },
     { "com/ea/blast/SystemAndroidDelegate", "GetVibratorCount", "()I", me_platform_zero },
+    /* EAMCore unconditionally builds/uses these virtual modules; report the
+     * profile expected by the donor and synthesize input through the port. */
+    { "com/ea/blast/SystemAndroidDelegate", "GetAccelerometerCount", "()I", me_platform_one },
+    { "com/ea/blast/SystemAndroidDelegate", "GetGyroscopeCount", "()I", me_platform_one },
+    { "com/ea/blast/SystemAndroidDelegate", "GetMicrophoneCount", "()I", me_platform_one },
+    { "com/ea/blast/SystemAndroidDelegate", "GetTouchPadCount", "()I", me_platform_one },
+    { "com/ea/blast/SystemAndroidDelegate", "GetTouchScreenCount", "()I", me_platform_one },
     { "com/ea/blast/SystemAndroidDelegate", "GetApplicationVersionCode", "()I", me_application_version_code },
     { "com/ea/blast/SystemAndroidDelegate", "GetApplicationVersion", "()Ljava/lang/String;", me_application_version },
+    { "com/ea/blast/SystemAndroidDelegate", "IsBatteryStateAvailable", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetDisplayCount", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetLocationAvailable", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetPhysicalKeyboardCount", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetPlatformRawName", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetPlatformStdName", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetTotalRAM", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetVirtualKeyboardCount", "()Ljava/lang/String;", me_platform_string },
     { "com/ea/blast/SystemAndroidDelegate", "GetChipset", "()Ljava/lang/String;", me_platform_string },
     { "com/ea/blast/SystemAndroidDelegate", "GetFirmware", "()Ljava/lang/String;", me_platform_string },
     { "com/ea/blast/SystemAndroidDelegate", "GetManufacturer", "()Ljava/lang/String;", me_platform_string },
