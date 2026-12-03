@@ -13,6 +13,7 @@
 #include "error.h"
 #include "imports.h"
 #include "jni.h"
+#include "me_game_startup.h"
 #include "rt_boot.h"
 #include "rt_settings.h"
 #include "so_util.h"
@@ -128,10 +129,11 @@ static void me_start_native_module(void) {
 
 void port_run(void) {
     me_start_native_module();
+    me_game_startup(&g_game);
 
-    fatal_error("Mass Effect native module loaded and JNI_OnLoad completed. "
-                "EA subsystem startup, activity objects, renderer, audio, "
-                "input and frame loop are the next implementation milestone.");
+    fatal_error("Mass Effect JNI_OnLoad and EA subsystem startup completed. "
+                "AudioTrack/AudioCore, NativeOnCreate, renderer, input and "
+                "the frame loop are not enabled yet.");
 }
 
 const char *port_apk_help(void) {
