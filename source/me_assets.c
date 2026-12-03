@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "dcr_setup.h"
+#include "dcr_path.h"
 #include "error.h"
 
 #define ME_ASSETS_ZIP "assets.zip"
