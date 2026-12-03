@@ -20,6 +20,9 @@ jobs:
       - name: validate donor audit utility
         run: python3 -m py_compile tools/audit_donor.py
 
+      - name: validate donor import coverage
+        run: python3 runtime/tools/gen_imports.py --port . --check
+
       - name: libnx32 (release)
         run: |
           mkdir -p "$RUNNER_TEMP/libnx32"
