@@ -10,15 +10,17 @@ Milestones are evidence-based. A compile is not a game boot, and a game boot is 
 - [x] Inspect Linux Mass Effect startup, assets, audio and input behavior.
 - [ ] Verify the uploaded APK bytes, package, version, ABI, ELF headers, imports/exports and GL requirements.
 - [ ] Verify the uploaded assets archive and expected directory structure.
-- [ ] Add a first-party audit note with exact source hashes and remaining unknowns.
+- [x] Add a first-party audit note with exact source hashes and remaining unknowns.
 
 **Exit criteria:** a stable runtime baseline, verified donor metadata, a source-backed adapter design and a complete list of missing imports/services.
 
 ## M1 — Integrate and build the generic runtime
 
-- [ ] Add android32 as the `runtime/` submodule at the selected baseline commit.
-- [ ] Add the port Makefile, wrapper build script, launcher Makefile and launcher build script.
-- [ ] Configure the target package, ABI directory and program identity.
+- [x] Add android32 as the `runtime/` submodule at the selected baseline commit.
+- [x] Add the port Makefile, wrapper build script, launcher Makefile and launcher build script.
+- [x] Add the target package/ABI configuration scaffold.
+- [x] Add `port_setup_plan`, `port_load()` and `port_run()` stubs.
+- [ ] Generate a real import table from the donor library.
 - [ ] Build the generic 32-bit NSP and 64-bit NRO launcher with the documented toolchain.
 - [ ] Record exact commands and toolchain versions.
 
@@ -26,8 +28,8 @@ Milestones are evidence-based. A compile is not a game boot, and a game boot is 
 
 ## M2 — Minimal Mass Effect adapter and import closure
 
-- [ ] Define `port_setup_plan`, APK role matching, `port_load(apk)` and `port_run()`.
-- [ ] Generate `source/imports.c` from the actual donor library using android32's `gen_imports.py`.
+- [ ] Inspect and verify the uploaded donor library.
+- [ ] Replace the empty `source/imports.c` using android32's `gen_imports.py`.
 - [ ] Compare every unresolved symbol against android32 shims and identify only genuinely missing services.
 - [ ] Load and relocate the game library through android32 `so_util`.
 - [ ] Validate imports before running constructors.
