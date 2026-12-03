@@ -103,9 +103,15 @@ static void me_start_native_module(void) {
 
     /* The donor requests JNI 1.6. Do not proceed into game callbacks until
      * JNI_OnLoad has accepted the runtime's JavaVM. */
-    if (version != JNI_VERSION_1_6)
-        fatal_error("JNI_OnLoad rejected the runtime (returned 0x%08x)",
+    switch ((unsigned)version) {
+    case 0x00010002: /* JNI 1.2 */
+    case 0x00010004: /* JNI 1.4 */
+    case JNI_VERSION_1_6:
+        break;
+    default:
+        fatal_error("JNI_OnLoad returned unsupported version 0x%08x",
                     (unsigned)version);
+    }
 
     /* Keep the ELF metadata until all constructors and JNI_OnLoad have run. */
     so_free_temp(&g_game);
