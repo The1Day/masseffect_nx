@@ -174,6 +174,9 @@ void me_cursor_draw(float x, float y) {
     const GLboolean depth_was = glIsEnabled(GL_DEPTH_TEST);
     const GLboolean cull_was = glIsEnabled(GL_CULL_FACE);
     const GLboolean scissor_was = glIsEnabled(GL_SCISSOR_TEST);
+    const GLboolean stencil_was = glIsEnabled(GL_STENCIL_TEST);
+    GLboolean color_mask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
+    glGetBooleanv(GL_COLOR_WRITEMASK, color_mask);
 
     static const float outer_points[] = {
          0.0f,  0.0f,
@@ -199,6 +202,8 @@ void me_cursor_draw(float x, float y) {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
     glUseProgram(g_program);
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
@@ -226,10 +231,12 @@ void me_cursor_draw(float x, float y) {
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint)old_array_buffer);
     glUseProgram((GLuint)old_program);
 
+    glColorMask(color_mask[0], color_mask[1], color_mask[2], color_mask[3]);
     if (blend_was) glEnable(GL_BLEND); else glDisable(GL_BLEND);
     if (depth_was) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
     if (cull_was) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
     if (scissor_was) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (stencil_was) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
 }
 
 void me_cursor_close(void) {
