@@ -14,6 +14,7 @@
 #include "imports.h"
 #include "jni.h"
 #include "me_game_startup.h"
+#include "me_audio.h"
 #include "rt_boot.h"
 #include "rt_settings.h"
 #include "so_util.h"
@@ -130,10 +131,25 @@ static void me_start_native_module(void) {
 void port_run(void) {
     me_start_native_module();
     me_game_startup(&g_game);
+    me_audio_core_start(&g_game);
 
-    fatal_error("Mass Effect JNI_OnLoad and EA subsystem startup completed. "
-                "AudioTrack/AudioCore, NativeOnCreate, renderer, input and "
-                "the frame loop are not enabled yet.");
+    uintptr_t create_addr = so_try_find_addr_rx(
+        &g_game, "Java_com_ea_blast_MainActivity_NativeOnCreate");
+    uintptr_t surface_addr = so_try_find_addr_rx(
+        &g_game, "Java_com_ea_blast_AndroidRenderer_NativeOnSurfaceCreated");
+    if (!create_addr || !surface_addr)
+        fatal_error("Mass Effect donor is missing NativeOnCreate or NativeOnSurfaceCreated");
+
+    typedef void (*GameVoidFn)(void);
+    debugPrintf("[me] calling NativeOnCreate\\n");
+    ((GameVoidFn)create_addr)();
+    debugPrintf("[me] NativeOnCreate returned\\n");
+    debugPrintf("[me] calling NativeOnSurfaceCreated\\n");
+    ((GameVoidFn)surface_addr)();
+    debugPrintf("[me] NativeOnSurfaceCreated returned\\n");
+
+    fatal_error("Mass Effect EA startup, AudioCore, NativeOnCreate and surface creation returned. "
+                "The Switch frame loop and input bridge are the next milestone.");
 }
 
 const char *port_apk_help(void) {

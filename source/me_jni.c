@@ -16,6 +16,7 @@
 
 #include "dcr_path.h"
 #include "jni.h"
+#include "me_audio.h"
 #include "util.h"
 
 typedef struct MeAssetFile {
@@ -314,6 +315,17 @@ const JMethodDef jni_method_defs[] = {
 
     {"com/ea/easp/EASPHandler", "setLogEnabled", "(Z)V",
      me_easp_set_log_enabled},
+
+    {"android/media/AudioTrack", "<init>", "(IIIIII)V", me_audio_track_ctor},
+    {"android/media/AudioTrack", "getMinBufferSize", "(III)I", me_audio_track_min_buffer},
+    {"android/media/AudioTrack", "play", "()V", me_audio_track_play},
+    {"android/media/AudioTrack", "stop", "()V", me_audio_track_stop},
+    {"android/media/AudioTrack", "release", "()V", me_audio_track_release},
+    {"android/media/AudioTrack", "write", "([SII)I", me_audio_track_write_shorts},
+    {"android/media/AudioTrack", "write", "([SIII)I", me_audio_track_write_shorts_mode},
+    {"android/media/AudioTrack", "write", "([BII)I", me_audio_track_write_bytes},
+    {"android/media/AudioTrack", "write", "([BIII)I", me_audio_track_write_bytes_mode},
+
 
     /* The Gamepad donor asks for these AssetManager operations on InputStream. */
     {"java/io/InputStream", "open",
