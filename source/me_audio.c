@@ -142,7 +142,8 @@ static jint me_audio_write_frames(const int16_t *source, jint frames,
             __atomic_load_n(&g_audio_read_frame, __ATOMIC_ACQUIRE);
         uint32_t used = write_frame - read_frame;
         if (used >= ME_AUDIO_RING_FRAMES) {
-            if (!blocking)
+            if (!blocking ||
+                !__atomic_load_n(&g_audio_active, __ATOMIC_ACQUIRE))
                 break;
             svcSleepThread(500000ll);
             continue;
@@ -370,4 +371,29 @@ void me_audio_core_start(so_module *module) {
     init(g_jni_env, audio_core_class ? audio_core_class->obj : NULL,
          track_object, 1024 * 1024, 2, 44100);
     jni_exception_report("AndroidEAAudioCore.Init");
+}
+
+void me_audio_core_stop(so_module *module) {
+    /* Stop accepting PCM first so a producer cannot remain blocked on a full
+     * ring while the game is tearing down its mixer. */
+    __atomic_store_n(&g_audio_active, 0, __ATOMIC_RELEASE);
+
+    uintptr_t release_address = module
+        ? so_try_find_addr_rx(module,
+            "Java_com_ea_EAAudioCore_AndroidEAAudioCore_Release")
+        : 0;
+    if (release_address && g_jni_env) {
+        typedef void (*AudioCoreReleaseFn)(void *env);
+        debugPrintf("[me/audio] calling AndroidEAAudioCore.Release\\n");
+        ((AudioCoreReleaseFn)release_address)(g_jni_env);
+        jni_exception_report("AndroidEAAudioCore.Release");
+    }
+
+    if (g_audio_pump_started) {
+        rt_audout_pause(1);
+        rt_audout_pump_stop();
+        g_audio_pump_started = 0;
+    }
+    rt_audout_close();
+    debugPrintf("[me/audio] AudioCore and audout shut down\\n");
 }

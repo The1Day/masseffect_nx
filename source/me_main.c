@@ -241,6 +241,8 @@ void port_run(void) {
         /* Match the donor's loop: the engine advances first, then HID
          * callbacks are dispatched against the initialized game singleton. */
         native_on_draw_frame();
+        if (rt_exit_requested())
+            break;
         me_input_poll();
         float cursor_x = 0.0f, cursor_y = 0.0f;
         if (me_input_cursor_position(&cursor_x, &cursor_y))
@@ -250,6 +252,8 @@ void port_run(void) {
     }
     debugPrintf("[me] frame loop ended (%u EGL frame(s))\n",
                 (unsigned)dcr_gl_frames());
+    me_input_reset();
+    me_audio_core_stop(&g_game);
     rt_applet_stop();
     me_renderer_close();
 }
