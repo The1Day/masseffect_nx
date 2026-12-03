@@ -623,7 +623,7 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
         int n = snprintf(out, cap,
                          "%s/assets/published/fonts/EurostileLTStd.ttf", root);
         if (n > 0 && (size_t)n < cap) {
-            debugPrintf("[me/path] Android system font %s -> %s\\n", real, out);
+            debugPrintf("[me/path] Android system font %s -> %s\n", real, out);
             return out;
         }
         return real;
