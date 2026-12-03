@@ -160,7 +160,9 @@ The user ran `tools/audit_donor.py` locally against `MASS-EFFECT-APK-1.0.58.apk`
 - `NativeOnSurfaceChanged` is present in this donor and must be accounted for in the window lifecycle.
 - `DT_NEEDED` includes the expected Android graphics/log libraries and legacy absolute NDK sysroot paths for libc/libm/libstdc++.
 
-The library size matches the reference size in the Linux ARM port's donor manifest. That manifest also gives reference SHA-256 `deb5d808c398e327edaebc765ac1abf9feaf3ecf1bc7252de02bb9146c4fb62a`; the first audit report did not calculate the library SHA-256. The updated audit tool now calculates and compares it. The same manifest describes `assets/EAMCore.ini` as 3,119 bytes with SHA-256 `d5b49184291c9a56928481380e19e8ead7f2df7b031201ffad52d8f374e05335`; the first audit did not search the APK for this file. Both checks remain pending until the updated audit is run.
+The library size matches the reference size in the Linux ARM port's donor manifest. Its full-file SHA-256 does **not** match the single reference value: actual `abb05328987d3f0cb7170e8863a8c83c6f64494d560d89202ab4ded9da48e9eb`, reference `deb5d808c398e327edaebc765ac1abf9feaf3ecf1bc7252de02bb9146c4fb62a`.
+
+The reference donor manifest defines 43 ordered critical file regions and their combined SHA-256 `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5`. Its validator accepts an unknown full-file SHA when size, ELF identity and critical-region digest match. The audit tool now calculates this exact ordered-region digest; its result is pending a rerun against the local APK.
 
 The APK's Android manifest was not parsed because neither `aapt` nor `apkanalyzer` was available. The filename and the package-specific asset path are not independent proof of version code/version name.
 
@@ -170,16 +172,18 @@ The APK's Android manifest was not parsed because neither `aapt` nor `apkanalyze
 - 1,184 files; 553,718,782 uncompressed bytes.
 - 1,180 entries are under `published/`.
 - The visible archive root is `Android/data/com.ea.games.meinfiltrator_gamepad/`, with `published/` below it and Android download marker files alongside it.
-- No `EAMCore.ini` was found in this external ZIP. This does **not** prove the APK lacks it: the reference donor manifest separately searches the APK's `assets/*` entries for `assets/EAMCore.ini`.
-- At 1,180 files and 553,718,782 bytes, the archive exceeds the reference manifest's basic published-tree thresholds of 1,000 files and 254,000,000 bytes. Two specific published-file sizes still need checking with the updated audit.
+- No `EAMCore.ini` was found in this external ZIP, but the second local report found it inside the APK at `assets/EAMCore.ini`, with the exact reference size (3,119 bytes) and SHA-256.
+- The external archive contains 1,180 files / 553,649,300 uncompressed bytes under `published/`, exceeding the reference thresholds of 1,000 files / 254,000,000 bytes.
+- Both sentinel files match the reference sizes: `published/data/level_index.prefabs.sb` 6,101 bytes and `published/data/weapons.prefabs.sb` 28,029 bytes.
 
 ### Implementation implications
 
 - Keep the donor module path and ABI as `lib/armeabi/libMassEffect.so`; the inspected ELF matches android32's 32-bit ARM target.
+- First compare the 43-region critical fingerprint. If it matches, the library passes the Linux reference's binary-region validation despite a different full-file SHA; if it does not, stop and identify the binary differences before applying version-specific patches.
 - Regenerate `tools/imports_needed.txt` and `source/imports.c` from this exact library using the pinned android32 `gen_imports.py`; do not hand-copy the 395-symbol list.
 - GL imports are handled separately by android32's GL resolver. The donor imports vendor-specific AMD, QCOM and NV extensions; verify what Mesa's `eglGetProcAddress` actually supplies and only add compatibility wrappers for confirmed missing functions.
 - Normalize the external archive's package-specific path into the port's canonical `assets/published/` tree.
-- Do not create a guessed `EAMCore.ini`. First check the APK's `assets/` entries and validate the file against the reference size/hash.
+- Do not create a guessed `EAMCore.ini`; its location, size and SHA-256 are now confirmed inside this APK.
 - No library load, game initialization, rendering or Switch hardware test has been performed.
 
 
