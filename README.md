@@ -37,10 +37,11 @@ The runtime submodule is pinned to android32 commit `50b352cfcf5979026789c25c85d
 
 <badge></badge>
 
-- **Commit:** `5e723fff96b85f1dd407ae212e9dbba6737c2131`
-- **CI:** [Run #64 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697)
-- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697/artifacts)
-- **Artifact ID:** `15706907852`
+- **Commit:** `f053e1497e32ff1ec96f1180a08cf4fead458284`
+- **CI:** [Run #76 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852)
+- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852/artifacts)
+- **Artifact ID:** `15708361756`
+- **Artifact size:** 6,495,386 bytes
 - **Artifact contents:** 32-bit `masseffect_nx.nsp` and 64-bit launcher `masseffect_nx.nro`
 
 The workflow validates the donor audit utility and generated import coverage, builds the libnx32 and Mesa32 dependencies, compiles/links the 32-bit payload, builds the 64-bit launcher and uploads the outputs.
@@ -50,12 +51,12 @@ This is a successful **cross-build** only. No physical-console load, game initia
 ## Bring-up implemented so far
 
 - **Native module:** stages the ARM32 library with android32 `so_util`, relocates it, resolves the import table, finalizes the image, runs constructors and calls `JNI_OnLoad`.
-- **EA/JNI startup:** initializes EASP, EAThread, EAIO and EAMIO through the donor exports.
-- **Assets:** extracts `assets/EAMCore.ini` from the APK and the package-specific `published/` tree from a user-provided external ZIP. The JNI asset bridge provides open, openFd, read, skip, close, list and AssetFileDescriptor length operations.
+- **EA/JNI startup:** initializes EASP, EAThread, EAIO and EAMIO through the donor exports. All three EAMIO directory getters share a tested writable directory, selected from `saves`, `data/files` or `external/files`.
+- **Assets:** extracts `assets/EAMCore.ini` from the APK and the package-specific `published/` tree from a user-provided external ZIP. The JNI asset bridge provides open, openFd, read, skip, close, list and AssetFileDescriptor length operations. Both relative and absolute Android external-storage paths are normalized to the extracted tree.
 - **Audio:** provides the donor's AudioTrack constructor and write overloads, with a bounded PCM16 ring and 44.1-to-48 kHz conversion feeding android32 audout. Calls the donor's AudioCore initializer before NativeOnCreate.
 - **Graphics:** creates an EGL GLES2 context on the default Switch window and presents frames through the android32 GL layer. A small GLES2 menu pointer overlay is drawn after the game frame.
 - **Input:** translates Switch buttons to the Android key codes expected by this Gamepad binary, routes both sticks through its generic-motion JNI export and uses touchscreen pointer events for the d-pad menu cursor.
-- **Lifecycle:** runs NativeOnCreate, NativeOnSurfaceCreated and NativeOnDrawFrame in a Switch applet loop; releases input and pauses audio on focus loss.
+- **Lifecycle:** runs NativeOnCreate, NativeOnSurfaceCreated and NativeOnDrawFrame in a Switch applet loop; includes a guarded orientation-completion handshake before the first HID events, releases input and pauses audio on focus loss, and releases AudioCore/audout on exit.
 
 All of the above is source/build verified. Runtime behavior is still unverified on console.
 
