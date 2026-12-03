@@ -505,7 +505,96 @@ static jvalue me_content_ready(JObj *self, const jvalue *args,
     return jv_z(1);
 }
 
+/* The donor's GetAppDataDirectoryDelegate reports the game tree, not
+ * Android's private files directory. Assets are rooted at <game>/assets and
+ * published/ is one level below the root in the donor's virtual filesystem.
+ */
+static JObj *g_me_app_data_dir;
+
+static JObj *me_app_data_directory(void) {
+    JObj *cached = __atomic_load_n(&g_me_app_data_dir, __ATOMIC_ACQUIRE);
+    if (cached)
+        return jni_retain(cached);
+
+    JObj *candidate = jni_str(dcr_game_root());
+    if (!candidate)
+        return NULL;
+    JObj *expected = NULL;
+    if (__atomic_compare_exchange_n(&g_me_app_data_dir, &expected, candidate,
+                                    0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        return jni_retain(candidate);
+    jni_release(candidate);
+    return expected ? jni_retain(expected) : NULL;
+}
+
+static jvalue me_app_data_ctor(JObj *self, const jvalue *args,
+                               const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_none();
+}
+
+static jvalue me_app_data_get(JObj *self, const jvalue *args,
+                              const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_l(me_app_data_directory());
+}
+
+/* Last step of android32's Android-path translation. Keep appbundle:/ and the
+ * donor's published/ virtual mount pointed at the extracted assets tree.
+ */
+const char *port_path_fixup(const char *real, char *out, size_t cap) {
+    if (!real || !out || !cap)
+        return real;
+
+    const char *root = dcr_game_root();
+    const size_t root_len = strlen(root);
+    const char *scheme = strstr(real, "appbundle:/");
+    if (scheme) {
+        const char *asset = scheme + sizeof("appbundle:/") - 1;
+        while (*asset == '/')
+            asset++;
+        int n = snprintf(out, cap, "%s/assets/%s", root, asset);
+        return n > 0 && (size_t)n < cap ? out : real;
+    }
+
+    const char *published = NULL;
+    if (!strncmp(real, root, root_len)) {
+        const char *tail = real + root_len;
+        if (!strncmp(tail, "/published", 10) &&
+            (tail[10] == '/' || tail[10] == '\0'))
+            published = tail + 10;
+        else if (!strncmp(tail, "/data/files/published", 21) &&
+                 (tail[21] == '/' || tail[21] == '\0'))
+            published = tail + 21;
+        else if (!strncmp(tail, "/external/files/published", 25) &&
+                 (tail[25] == '/' || tail[25] == '\0'))
+            published = tail + 25;
+    }
+
+    if (!published) {
+        const char *marker = "Android/data/" DCR_PKG_NAME "/published";
+        const char *found = strstr(real, marker);
+        if (found) {
+            published = found + strlen(marker);
+            if (*published && *published != '/')
+                published = NULL;
+        }
+    }
+
+    if (published) {
+        int n = snprintf(out, cap, "%s/assets/published%s", root, published);
+        return n > 0 && (size_t)n < cap ? out : real;
+    }
+    return real;
+}
+
 const JMethodDef jni_method_defs[] = {
+    {"com/ea/blast/GetAppDataDirectoryDelegate", "<init>", "()V", me_app_data_ctor},
+    {"com/ea/blast/GetAppDataDirectoryDelegate", "GetAppDataDirectory",
+     "()Ljava/lang/String;", me_app_data_get},
+    {"com/ea/blast/GetAppDataDirectoryDelegate", "GetExternalStorageDirectory",
+     "()Ljava/lang/String;", me_app_data_get},
+
     {"com/ea/blast/MainActivity", "GetInstance",
      "()Lcom/ea/blast/MainActivity;", me_main_activity_get_instance},
     {"com/ea/blast/MainActivity", "getAssets",

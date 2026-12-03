@@ -44,8 +44,12 @@ void me_game_startup(so_module *module) {
     /* JNI handlers in me_jni.c make these real, typed Java objects. */
     void *easp_handler = jni_new("com/ea/easp/EASPHandler");
     void *asset_manager = jni_singleton("android/content/res/AssetManager");
-    void *files_dir = jni_str_fmt("%s/data/files", dcr_game_root());
-    void *external_dir = jni_str_fmt("%s/external/files", dcr_game_root());
+    /* Match the native ARM reference: EAIO derives its subdirectories from
+     * the game root. Passing pre-appended data/files and external/files makes
+     * its own path builder append a second virtual root (seen as saves/sdmc:).
+     */
+    void *files_dir = jni_str(dcr_game_root());
+    void *external_dir = jni_str(dcr_game_root());
 
     if (!easp_handler || !asset_manager || !files_dir || !external_dir)
         fatal_error("Could not allocate Mass Effect's startup JNI objects");
@@ -59,7 +63,7 @@ void me_game_startup(so_module *module) {
     jni_exception_report("EAThread.Init");
 
     debugPrintf("[me] EA startup: EAIO.StartupNativeImpl\n");
-    debugPrintf("[me] EAIO paths: files=%s external=%s\n",
+    debugPrintf("[me] EAIO paths (game root): files=%s external=%s\n",
                 jni_utf(files_dir), jni_utf(external_dir));
     eaio_init(g_jni_env, NULL, asset_manager, files_dir, external_dir);
     jni_exception_report("EAIO.StartupNativeImpl");

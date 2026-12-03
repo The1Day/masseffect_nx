@@ -77,38 +77,106 @@ static int me_check_published_sentinels(void) {
     return rt_file_size(path) == 28029;
 }
 
-void me_extract_eamcore(RtSetupCtx *ctx) {
-    const char *entry = "assets/EAMCore.ini";
-    int index = mz_zip_reader_locate_file(ctx->apk, entry, NULL, 0);
-    mz_zip_archive_file_stat info;
-    if (index < 0 || !mz_zip_reader_file_stat(ctx->apk, (mz_uint)index, &info))
-        fatal_error("The APK is missing assets/EAMCore.ini.");
+/* Extract the complete Android APK assets/ tree, not just EAMCore.ini.
+ * The Android startup requests splash.png/splash~2x.png through AssetManager
+ * before the first visible menu. Those files live in the APK, while published/
+ * content lives in the separate assets.zip archive.
+ */
+void me_extract_apk_assets(RtSetupCtx *ctx) {
+    const mz_uint count = mz_zip_reader_get_num_files(ctx->apk);
+    mz_uint asset_count = 0;
+    uint64_t total_bytes = 0;
+    mz_uint32 fingerprint = mz_crc32(0, NULL, 0);
 
-    if (info.m_uncomp_size != 3119)
-        fatal_error("assets/EAMCore.ini has an unexpected size (%llu bytes).",
-                    (unsigned long long)info.m_uncomp_size);
+    for (mz_uint i = 0; i < count; ++i) {
+        mz_zip_archive_file_stat info;
+        if (!mz_zip_reader_file_stat(ctx->apk, i, &info))
+            fatal_error("Could not read APK asset metadata.");
 
-    char dst[512];
-    rt_root_path(dst, sizeof(dst), "assets/EAMCore.ini");
+        if (strncmp(info.m_filename, ME_APK_ASSETS_PREFIX,
+                    sizeof(ME_APK_ASSETS_PREFIX) - 1) || info.m_is_directory)
+            continue;
+
+        const char *relative = info.m_filename + sizeof(ME_APK_ASSETS_PREFIX) - 1;
+        if (!me_safe_zip_relative(relative))
+            fatal_error("Unsafe asset path in APK: %s", info.m_filename);
+
+        asset_count++;
+        total_bytes += info.m_uncomp_size;
+        fingerprint = mz_crc32(fingerprint, info.m_filename,
+                                (mz_uint)strlen(info.m_filename) + 1);
+        fingerprint = mz_crc32(fingerprint, &info.m_crc32, sizeof(info.m_crc32));
+        fingerprint = mz_crc32(fingerprint, &info.m_uncomp_size,
+                                sizeof(info.m_uncomp_size));
+    }
+
+    if (!asset_count)
+        fatal_error("The APK does not contain an assets/ directory.");
 
     unsigned long old_crc = 0, old_size = 0;
-    if (rt_setup_stamp_get("eamcore", &old_crc, &old_size) &&
-        old_crc == (unsigned long)info.m_crc32 &&
-        old_size == (unsigned long)info.m_uncomp_size &&
-        rt_file_size(dst) == (long)info.m_uncomp_size &&
-        rt_crc_of_file(dst) == (unsigned long)info.m_crc32) {
-        debugPrintf("[me] assets/EAMCore.ini already matches the APK\n");
+    int stamped = rt_setup_stamp_get("apkassets", &old_crc, &old_size);
+    int needs_extract = !stamped ||
+        old_crc != (unsigned long)fingerprint ||
+        old_size != (unsigned long)total_bytes;
+
+    /* A matching archive stamp is not enough when a user deleted an installed
+     * asset manually. Verify all APK asset files before taking the fast path.
+     */
+    if (!needs_extract) {
+        for (mz_uint i = 0; i < count; ++i) {
+            mz_zip_archive_file_stat info;
+            if (!mz_zip_reader_file_stat(ctx->apk, i, &info))
+                fatal_error("Could not verify APK asset metadata.");
+            if (strncmp(info.m_filename, ME_APK_ASSETS_PREFIX,
+                        sizeof(ME_APK_ASSETS_PREFIX) - 1) || info.m_is_directory)
+                continue;
+
+            char dst[768];
+            rt_root_path(dst, sizeof(dst), info.m_filename);
+            if (rt_file_size(dst) != (long)info.m_uncomp_size ||
+                rt_crc_of_file(dst) != (unsigned long)info.m_crc32) {
+                needs_extract = 1;
+                break;
+            }
+        }
+    }
+
+    if (!needs_extract) {
+        debugPrintf("[me] APK assets/ tree already matches (%u files)\n",
+                    (unsigned)asset_count);
         return;
     }
 
-    if (rt_setup_extract_entry(ctx->apk, index, dst,
-                               "Installing Mass Effect core data", ctx->p0, ctx->p1) != 0)
-        fatal_error("Could not extract assets/EAMCore.ini from the APK.");
+    mz_uint done = 0;
+    for (mz_uint i = 0; i < count; ++i) {
+        mz_zip_archive_file_stat info;
+        if (!mz_zip_reader_file_stat(ctx->apk, i, &info))
+            fatal_error("Could not read APK asset metadata.");
 
-    rt_setup_stamp_set("eamcore", (unsigned long)info.m_crc32,
-                       (unsigned long)info.m_uncomp_size);
-    debugPrintf("[me] extracted assets/EAMCore.ini (%llu bytes)\n",
-                (unsigned long long)info.m_uncomp_size);
+        if (strncmp(info.m_filename, ME_APK_ASSETS_PREFIX,
+                    sizeof(ME_APK_ASSETS_PREFIX) - 1) || info.m_is_directory)
+            continue;
+
+        const char *relative = info.m_filename + sizeof(ME_APK_ASSETS_PREFIX) - 1;
+        if (!me_safe_zip_relative(relative))
+            fatal_error("Unsafe asset path in APK: %s", info.m_filename);
+
+        char dst[768];
+        rt_root_path(dst, sizeof(dst), info.m_filename);
+        int p0 = ctx->p0 + (int)((uint64_t)done * (uint64_t)(ctx->p1 - ctx->p0) /
+                                 asset_count);
+        int p1 = ctx->p0 + (int)((uint64_t)(done + 1) * (uint64_t)(ctx->p1 - ctx->p0) /
+                                 asset_count);
+        if (rt_setup_extract_entry(&ctx->apk, (int)i, dst,
+                                   "Installing Mass Effect APK assets", p0, p1) != 0)
+            fatal_error("Could not extract APK asset %s.", info.m_filename);
+        done++;
+    }
+
+    rt_setup_stamp_set("apkassets", (unsigned long)fingerprint,
+                       (unsigned long)total_bytes);
+    debugPrintf("[me] extracted APK assets/ (%u files, %llu MB)\n",
+                (unsigned)done, (unsigned long long)(total_bytes >> 20));
 }
 
 void me_extract_published(RtSetupCtx *ctx) {
