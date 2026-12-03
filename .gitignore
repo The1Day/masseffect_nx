@@ -18,6 +18,8 @@ dist/
 .cache/
 .idea/
 .vscode/
+__pycache__/
+*.py[cod]
 compile_commands.json
 CMakeUserPresets.json
 
@@ -37,3 +39,5 @@ Thumbs.db
 *.aab
 *.obb
 libMassEffect.so
+assets.zip
+MASS-EFFECT-APK-1.0.58.apk
