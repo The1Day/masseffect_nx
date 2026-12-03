@@ -6,22 +6,24 @@ Updated: 2026-12-04
 
 **Both Switch build targets compile and link in CI.** The adapter now contains game-specific bootstrap, JNI/EA startup, external asset access, AudioTrack, GLES2 rendering, Switch input and a native frame loop.
 
-**A first physical-Switch launch is now confirmed, but a successful game boot to menu or playable state is not.** The supplied debug log records successful donor load/relocation, JNI_OnLoad, EASP/EAThread/EAIO/EAMIO initialization, NativeOnCreate, surface callbacks, EGL context creation, one successful eglSwapBuffers and entry into the frame loop. The log ends after the EAMTPlatform device-profile output; it contains no explicit exception or native backtrace, so the exact stop/crash point remains unknown. Do not claim a visible game frame, menu or gameplay from this trace alone.
+**A first physical-Switch launch is confirmed, but the game has not yet reached a verified menu.** The follow-up Atmosphère report records a Data Abort at donor offset `0x5F81E4` inside FreeType's `FT_Request_Size`. Stack reconstruction identifies the caller as `im::FreeTypeFont::C1(const char*, float)` after `FT_Set_Char_Size`, reached from `im::IFont::CreateDefaultFont()`. That factory hard-codes `/system/fonts/DroidSans.ttf`, which does not exist on Switch. The constructor does not check the `FT_New_Face` result before sizing the face, matching the crash location.
 
-## Latest reproducible build
+`main` now follows the native-ARM reference's workaround: every `/system/fonts/*` request is redirected to the game-supplied `assets/published/fonts/EurostileLTStd.ttf`. Setup verifies the fallback font is present with the expected size. JNI handlers for the unhandled accelerometer, touch-surface and physical-keyboard methods from the preceding log are also registered. These fixes are committed but have not yet been retested on physical hardware.
+
+## Latest successful main baseline build
 
 | Item | Value |
 |---|---|
-| Main commit | `0a05979a78e1d52fcc5006bda545001140f63b1c` |
-| Workflow | [GitHub Actions #92](https://github.com/The1Day/masseffect_nx/actions/runs/47218807663) |
+| Main commit | `8c3cc71b449eb2a9d4b70f59cd66b98f26711d6d` |
+| Workflow | [GitHub Actions #97](https://github.com/The1Day/masseffect_nx/actions/runs/47220554718) |
 | Conclusion | Success |
-| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47218807663/artifacts) |
-| Artifact ID | `15781195508` |
-| Artifact size | 6,504,007 bytes |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47220554718/artifacts) |
+| Artifact ID | `15782310717` |
+| Artifact size | 6,503,413 bytes |
 | Payload | `masseffect_nx.nsp` — 32-bit |
 | Launcher | `launcher/masseffect_nx.nro` — 64-bit |
 
-CI #92 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload. The run was green on the platform-profile branch before the repository cleanup/documentation-only commits.
+CI #97 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload on `main`. It predates the FreeType system-font redirect and JNI delegate additions; the build for those fixes is tracked separately.
 
 Relevant preceding successful builds:
 - [#75](https://github.com/The1Day/masseffect_nx/actions/runs/47086017392) — absolute external Android published-path normalization, NSP + NRO.
@@ -36,8 +38,8 @@ Relevant preceding successful builds:
 | Shared runtime | android32 submodule at `50b352cfcf5979026789c25c85d058f55acb2b62` | Submodule checkout and cross-build pass |
 | Donor load path | `so_load`, relocation, import resolution, finalize, constructors, JNI_OnLoad | Hardware log confirms ELF load/relocation, constructors and JNI_OnLoad returned |
 | Imports | 218/218 non-GL imports bound; 177 GL imports delegated to GL layer | CI `gen_imports.py --check` passes |
-| JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO; shared writable EAMIO path selected by a real write probe | Hardware log confirms JNI startup and all four EA subsystem calls completed |
-| External data | APK EAMCore extraction, external published ZIP extraction, relative/absolute Android path normalization | Setup code compiles; extraction not device-tested |
+| JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO; shared writable EAMIO path selected by a real write probe | Hardware log confirms JNI startup and all four EA subsystem calls completed; newly registered sensor/touch/keyboard callbacks await runtime retest |
+| External data | APK EAMCore extraction, external published ZIP extraction, relative/absolute Android path normalization, Eurostile fallback font sentinel | Earlier setup run confirms published tree; fallback-font check awaits new build/hardware retest |
 | Asset JNI | InputStream, AssetManager, AssetFileDescriptor operations | Compiles; game resource access not device-tested |
 | Audio | AudioTrack JNI, PCM16 ring, 44.1 → 48 kHz resampling, audout pump, AudioCore init | Compiles; no Switch playback test |
 | Graphics | EGL window surface and GLES2 context; frame present; GLES2 cursor overlay | Hardware log confirms EGL context and one successful eglSwapBuffers; visible game content is unverified |
@@ -62,10 +64,10 @@ The local report does not prove a full manifest/version match, successful import
 
 ## Known runtime blockers / unverified work
 
-1. **Post-platform initialization stop:** the supplied log ends after the EAMTPlatform device profile. It logs unhandled JNI methods for `AccelerometerAndroidDelegate`, `PhysicalKeyboardAndroidDelegate.IsNavigationVisible()` and `TouchSurfaceAndroid.IsTouchScreenMultiTouch()`; their role in the stop is not yet established, and the log has no exception/backtrace.
+1. **System-font workaround:** verify on Switch that the fallback font opens and the application gets past the EA splash. The code now maps `/system/fonts/*` to the shipped Eurostile font; the latest crash was traced to the absent Android `DroidSans.ttf`.
 2. **First visible frame:** verify a non-black rendered game frame and main menu.
 3. **Asset path:** confirm EAIO and the game's resource manager read the expected `published/` root and load actual files.
-4. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions.
+4. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions; the missing JNI methods from the previous trace are now registered but not hardware-tested.
 5. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
 6. **Gameplay and saves:** verify first mission, transitions, save/load and pause/resume.
 7. **Orientation / storage:** confirm the donor's orientation flag is acknowledged after present and the selected EAMIO writable root supports actual save/module-data creation.
