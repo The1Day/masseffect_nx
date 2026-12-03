@@ -16,6 +16,7 @@
 
 #include "dcr_path.h"
 #include "jni.h"
+#include "util.h"
 
 typedef struct MeAssetFile {
     int fd;
