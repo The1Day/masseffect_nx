@@ -108,6 +108,10 @@ static void me_orientation_handshake_ack(void) {
     }
 }
 
+static int me_orientation_input_ready(void) {
+    return !g_wait_for_orientation || *g_wait_for_orientation != 1;
+}
+
 const RtSetupPlan port_setup_plan = {
     .libs = k_game_libs,
     .nlibs = 1,
@@ -243,7 +247,8 @@ void port_run(void) {
         native_on_draw_frame();
         if (rt_exit_requested())
             break;
-        me_input_poll();
+        if (me_orientation_input_ready())
+            me_input_poll();
         float cursor_x = 0.0f, cursor_y = 0.0f;
         if (me_input_cursor_position(&cursor_x, &cursor_y))
             me_renderer_draw_cursor(cursor_x, cursor_y);
