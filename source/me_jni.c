@@ -318,26 +318,68 @@ static jvalue me_asset_list(JObj *self, const jvalue *args,
 
 static JObj *g_me_writable_storage;
 
+static int me_storage_probe(const char *path) {
+    char probe[800];
+    int n = snprintf(probe, sizeof(probe), "%s/.me-writable-probe", path);
+    if (n <= 0 || (size_t)n >= sizeof(probe))
+        return 0;
+    int fd = open(probe, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0)
+        return 0;
+    close(fd);
+    unlink(probe);
+    return 1;
+}
+
 static JObj *me_storage_writable_dir(void) {
-    if (!g_me_writable_storage) {
-        char path[768];
-        int n = snprintf(path, sizeof(path), "%s/saves", dcr_game_root());
-        if (n <= 0 || (size_t)n >= sizeof(path)) {
-            debugPrintf("[me/storage] writable path is too long\n");
-            return NULL;
-        }
+    JObj *cached = __atomic_load_n(&g_me_writable_storage, __ATOMIC_ACQUIRE);
+    if (cached)
+        return jni_retain(cached);
 
-        if (mkdir(path, 0777) != 0 && errno != EEXIST) {
-            debugPrintf("[me/storage] could not create %s (errno=%d)\n",
-                        path, errno);
-            return NULL;
-        }
+    static const char *const candidates[] = {
+        "saves",
+        "data/files",
+        "external/files",
+        NULL
+    };
 
-        g_me_writable_storage = jni_str(path);
-        if (g_me_writable_storage)
-            debugPrintf("[me/storage] common writable directory: %s\n", path);
+    char path[768];
+    int selected = 0;
+    for (unsigned i = 0; candidates[i]; i++) {
+        int n = snprintf(path, sizeof(path), "%s/%s",
+                         dcr_game_root(), candidates[i]);
+        if (n <= 0 || (size_t)n >= sizeof(path))
+            continue;
+
+        if (mkdir(path, 0777) != 0 && errno != EEXIST)
+            continue;
+        if (me_storage_probe(path)) {
+            selected = 1;
+            break;
+        }
     }
-    return g_me_writable_storage ? jni_retain(g_me_writable_storage) : NULL;
+
+    if (!selected) {
+        snprintf(path, sizeof(path), "%s", dcr_game_root());
+        debugPrintf("[me/storage] WARNING: no writable subdirectory found; "
+                    "falling back to game root\n");
+    }
+
+    JObj *candidate = jni_str(path);
+    if (!candidate)
+        return NULL;
+
+    JObj *expected = NULL;
+    if (__atomic_compare_exchange_n(&g_me_writable_storage, &expected,
+                                    candidate, 0,
+                                    __ATOMIC_RELEASE, __ATOMIC_ACQUIRE)) {
+        debugPrintf("[me/storage] common writable directory: %s\n", path);
+        return jni_retain(candidate);
+    }
+
+    /* Another thread won the first-use race; keep its shared string. */
+    jni_release(candidate);
+    return expected ? jni_retain(expected) : NULL;
 }
 
 static jvalue me_storage_internal(JObj *self, const jvalue *args,
