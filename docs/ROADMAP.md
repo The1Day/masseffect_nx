@@ -1,86 +1,88 @@
 # Implementation roadmap
 
-Milestones are evidence-based. A compile is not a game boot, and a game boot is not proof of gameplay.
+Milestones track evidence, not code presence alone. A compiled adapter is not proof that the original game boots.
 
 ## M0 — Source and donor audit
 
-- [x] Inspect android32 port integration contract and build model.
-- [x] Inspect Dead Space NX's exact runtime gitlink and adapter structure.
-- [x] Inspect Mass Effect Vita startup and patch registration.
-- [x] Inspect Linux Mass Effect startup, assets, audio and input behavior.
-- [x] Inspect the uploaded APK's native library path, ARM32 ELF header, load span, imports and exports via the user's local audit report.
-- [x] Verify the external archive's package-specific root and published file count/size from the user's local audit report.
-- [ ] Confirm the native library against the reference SHA-256 and locate/validate `assets/EAMCore.ini` inside the APK using the updated audit script.
-- [ ] Verify the Android manifest package/version and audit all required asset sentinels.
-- [x] Add a first-party audit note with exact source hashes and remaining unknowns.
+- [x] Inspect the android32 runtime contract and pin the submodule.
+- [x] Inspect Dead Space NX structure and Mass Effect Vita startup behavior.
+- [x] Inspect Linux native-ARM startup, AssetManager, AudioTrack and Gamepad behavior (behavioral reference only; no GPL implementation code copied).
+- [x] Audit the user-provided ARM32 donor ELF, imports and exports.
+- [x] Verify the 43-region native critical fingerprint against the reference.
+- [x] Verify the APK-contained EAMCore.ini size/hash.
+- [x] Verify package-specific external published tree count/size and sentinel files.
+- [ ] Obtain a separate on-device record of manifest package/version and library identity.
+  
+**State:** source/donor structural audit complete. The whole native-library SHA differs from the reference; critical-region fingerprint matches. The local report did not parse the manifest.
 
-The public-source portion, donor ELF review, critical fingerprint, APK-contained INI and external resource sentinels are complete. The Android manifest package/version check remains open.
+## M1 — Shared runtime and packaging
 
-## M1 — Integrate and build the generic runtime
+- [x] Pin android32 submodule at `50b352cfcf5979026789c25c85d058f55acb2b62`.
+- [x] Add port configuration, setup plan, build scripts and CI.
+- [x] Build the separate 32-bit NSP payload.
+- [x] Build the separate 64-bit launcher NRO.
+- [x] Validate donor audit tooling and generated import coverage in CI.
+- [x] Confirm all 218 non-GL imports are bound and 177 GL imports are delegated to the runtime GL layer.
+- [ ] Test installation/forwarder flow on physical Switch.
 
-- [x] Add android32 as the `runtime/` submodule at the selected baseline commit.
-- [x] Add the port Makefile, wrapper build script, launcher Makefile and launcher build script.
-- [x] Add the target package/ABI configuration scaffold.
-- [x] Add `port_setup_plan`, `port_load()` and `port_run()` stubs.
-- [x] Add the required runtime config hook.
-- [x] Build and link the generic 32-bit NSP in GitHub Actions.
-- [ ] Add/provide a launcher icon and build the separate 64-bit NRO launcher.
-- [ ] Record and verify a full local toolchain build.
+**State:** both build targets compile/link and are uploaded by CI. Installation and launch on Switch remain unverified.
 
-**Exit criteria:** reproducible generic runtime/launcher build before game-specific code is loaded. The NSP half is now verified; launcher NRO remains.
+## M2 — Donor loader and imports
 
-## M2 — Donor validation and import closure
+- [x] Implement the `so_util` load/relocate/resolve/finalize sequence.
+- [x] Use android32 JNI core and donor JNI_OnLoad.
+- [x] Generate the donor import table with the pinned runtime generator.
+- [ ] Execute load, relocation and JNI_OnLoad on physical Switch.
+- [ ] Confirm constructors and imports behave at runtime.
 
-- [x] Inspect the donor library's ARM32 ELF headers, imports/exports and load span from the local audit report.
-- [x] Confirm the external archive contains the expected package-specific `published/` tree at sufficient file count/size.
-- [x] Find and validate `EAMCore.ini` inside APK against the reference size/hash.
-- [x] Verify `published/` tree thresholds and two sentinel files.
-- [x] Compare the native library's 43-region critical fingerprint; it matches the reference exactly.
-- [ ] Verify the APK manifest's package and version.
-- [ ] Replace the empty `source/imports.c` using android32's `gen_imports.py`.
-- [ ] Compare every unresolved symbol against android32 shims and identify only genuinely missing services.
-- [ ] Load and relocate the game library through android32 `so_util`.
-- [ ] Validate imports before running constructors.
-- [ ] Initialize the runtime's JNI core and the minimal Mass Effect class/method tables.
+**State:** implementation compiles; device execution is unverified.
 
-**Exit criteria:** the exact target library maps, relocates and resolves its required imports on Switch.
+## M3 — EA startup and game data
 
-## M3 — EA/engine startup and game data
+- [x] Implement EASP, EAThread, EAIO and EAMIO startup calls.
+- [x] Extract APK EAMCore.ini and the external published tree.
+- [x] Implement game-specific InputStream/AssetManager/AssetFileDescriptor JNI operations.
+- [x] Implement AudioCore startup before NativeOnCreate.
+- [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
+- [ ] Confirm EA startup and resource loading on Switch.
+- [ ] Capture the first successful game frame.
 
-- [ ] Implement the verified EA subsystem initialization sequence.
-- [ ] Provide the expected asset/resource directory through Mass Effect-specific JNI/IO handlers.
-- [ ] Validate constructor and `JNI_OnLoad` execution.
-- [ ] Call `NativeOnCreate` and `NativeOnSurfaceCreated` in the verified order.
-- [ ] Capture logs through the first successful frame.
+**State:** source implementation is present and build-verified; actual engine startup and first frame are not confirmed.
 
-**Exit criteria:** stable engine initialization and first frame with the supplied data.
+## M4 — Graphics, audio and controls
 
-## M4 — Graphics, audio and input
-
-- [ ] Resolve the donor's actual GLES profile, symbols, shader formats and required extensions.
-- [ ] Confirm Mesa32 support on Switch for the donor's renderer; add a fallback only for observed unsupported formats.
-- [ ] Adapt AudioCore/AudioTrack to android32's audio queue and sample-rate requirements.
-- [ ] Map Switch HID to gamepad generic-motion, key and pointer callbacks.
-- [ ] Add cursor/virtual touch controls for the touch-oriented UI.
+- [x] Create GLES2 EGL context on android32's Switch window.
+- [x] Add frame presentation through the runtime GL layer.
+- [x] Add a GLES2 software cursor overlay for touch-oriented menus.
+- [x] Add AudioTrack JNI methods and bounded 44.1 → 48 kHz PCM audio path.
+- [x] Map Nintendo controller buttons to the donor's expected Android keycodes.
+- [x] Map Switch sticks to the donor-specific generic-motion export.
+- [x] Add d-pad menu navigation and touchscreen pointer down/up.
+- [x] Add focus lost/gained input reset and audio pause.
+- [ ] Verify visible cursor, menu taps and GLES2 rendering on device.
+- [ ] Verify audible sound and audio lifecycle on device.
+- [ ] Verify all buttons/sticks and menu/gameplay transitions on device.
 - [ ] Verify suspend/resume and handheld/docked behavior.
 
-**Exit criteria:** stable, interactive menu with rendering, input and sound.
+**State:** adapters compile/link. No physical controller, rendering or audio test has been completed.
 
-## M5 — Gameplay
+## M5 — First playable slice
 
-- [ ] Main menu and first mission.
-- [ ] Movement, aiming, firing, weapon switching and zero-G controls.
-- [ ] Mission transitions, cut-scenes and saves.
-- [ ] Performance, stability, memory and suspend/resume.
-- [ ] Full-campaign test before describing the game as playable.
+- [ ] Reach main menu.
+- [ ] Navigate menus and start the first mission.
+- [ ] Verify movement, aiming, firing, cover, cloak and biotic actions.
+- [ ] Verify a save and load.
+- [ ] Test transitions, cinematics and suspend/resume.
+- [ ] Record performance, memory and stability over a sustained session.
 
-**Exit criteria:** documented gameplay scope and known limitations.
+**State:** not started; requires successful physical boot and first-frame verification.
 
-## M6 — Packaging
+## M6 — Release readiness
 
-- [ ] Reproducible 32-bit NSP and 64-bit launcher NRO.
-- [ ] Document user-supplied APK/assets setup and expected paths.
-- [ ] Verify no proprietary binaries/data are in the repo or release.
-- [ ] Record checksums for built artifacts and a known-good source revision.
+- [x] CI produces NSP and launcher NRO artifacts.
+- [ ] Verify end-to-end install and launch from a clean SD card.
+- [ ] Document known hardware/runtime limitations from actual tests.
+- [ ] Reproduce a known-good hardware-tested commit.
+- [ ] Verify releases contain no proprietary APK/library/assets.
 
-**Exit criteria:** reproducible, game-data-free port package.
+**State:** packaging build exists; no hardware-tested release yet.

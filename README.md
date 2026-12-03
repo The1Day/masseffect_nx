@@ -1,12 +1,12 @@
 # Mass Effect: Infiltrator — Nintendo Switch port
 
-A homebrew porting project targeting **Mass Effect: Infiltrator (Android, Gamepad edition)** on Nintendo Switch.
+Independent homebrew porting project targeting **Mass Effect: Infiltrator, Android Gamepad edition (ARM32 / armeabi)** on Nintendo Switch.
 
-The project uses the **android32** runtime for Horizon OS. This repository owns the Mass Effect-specific adapter: game bootstrap, JNI/application glue, assets, input translation, audio adaptation, and compatibility patches.
+The port reuses the shared **android32** runtime for Horizon OS. This repository contains the game-specific loader adapter, JNI/EA startup, external asset handling, AudioTrack bridge, GLES2 renderer, Switch controller input and frame loop.
 
-> **Status: generic 32-bit NSP scaffold builds in CI. The game adapter does not yet load Mass Effect. No Switch device boot or gameplay is verified.**
+> **Current status:** the 32-bit NSP and 64-bit launcher NRO both build successfully in CI. The game-specific startup and platform adapters are implemented and compile, but a first boot on physical Switch hardware has **not** yet been verified. Do not interpret a successful build as proof that the game reaches its menu or is playable.
 
-## Target architecture
+## Architecture
 
 ```text
 Nintendo Switch / Horizon OS
@@ -16,77 +16,91 @@ Nintendo Switch / Horizon OS
        (runtime/ submodule)
             |
             v
-       masseffect_nx
-       (game adapter)
+       masseffect_nx adapter
+       - ARM32 ELF load / relocations
+       - JNI + EA subsystem startup
+       - AssetManager / external data
+       - AudioTrack -> 48 kHz audout
+       - EGL / GLES2 renderer
+       - Switch buttons, sticks and menu pointer
+       - NativeOnDrawFrame loop
             |
             v
- Original Android ARM32 game
-    library + user-provided data
+ Original libMassEffect.so + user-supplied game data
 ```
 
-The reusable integration contract is the one used by Dead Space NX:
-- shared runtime owns the common Horizon/ARM32 environment, Bionic compatibility, JNI core, library loading, EGL/GLES and platform services;
-- the game port provides `port_config.h`, `port_setup_plan`, `port_load(apk)`, `port_run()`, game-specific JNI tables and callbacks;
-- the Android game library is loaded through the runtime's `so_util` path and generated import table.
+The shared runtime owns the generic ARM32 environment, Bionic compatibility, JNI core, ELF loader, EGL/GLES backend and Horizon services. This port does not implement a second ARM loader or a second JNI/EGL runtime.
 
-We will not create a second ARM loader, Bionic implementation, general JNI runtime, or EGL backend unless source-level evidence proves the selected runtime lacks a required feature.
+The runtime submodule is pinned to android32 commit `50b352cfcf5979026789c25c85d058f55acb2b62`.
 
-## Build model and current CI result
+## Latest build
 
-The runtime's 32-bit payload is built as an **NSP**. A separate 64-bit **NRO launcher** carries/installs that payload for the Switch forwarder workflow. A 32-bit payload cannot be launched as a normal NRO by the 64-bit hbloader.
+<badge></badge>
 
-The generic 32-bit NSP scaffold has successfully compiled and linked in GitHub Actions:
+- **Commit:** `5e723fff96b85f1dd407ae212e9dbba6737c2131`
+- **CI:** [Run #64 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697)
+- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697/artifacts)
+- **Artifact ID:** `15706907852`
+- **Artifact contents:** 32-bit `masseffect_nx.nsp` and 64-bit launcher `masseffect_nx.nro`
 
-- [Successful CI run](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711)
-- [Build artifacts](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711/artifacts)
+The workflow validates the donor audit utility and generated import coverage, builds the libnx32 and Mesa32 dependencies, compiles/links the 32-bit payload, builds the 64-bit launcher and uploads the outputs.
 
-This proves the pinned runtime, port entry-point shell and basic toolchain configuration can produce an NSP. It does **not** prove that `libMassEffect.so` loads, that the game initializes, or that the result runs on Switch. The current `port_run()` intentionally stops with a diagnostic, and `source/imports.c` is still empty. The launcher NRO is not built yet; the build is skipped until a launcher icon is supplied.
+This is a successful **cross-build** only. No physical-console load, game initialization, first frame, audio output or gameplay test has been recorded.
 
-## Current findings
+## Bring-up implemented so far
 
-- `runtime/` is pinned to android32 commit `50b352cfcf5979026789c25c85d058f55acb2b62`, matching the runtime gitlink in Dead Space NX.
-- Current android32 upstream `main` is newer, at `4b5e470a494c529ae77cd490c88a91bfe28828f3`. Upgrade only after the baseline port contract is established.
-- Mass Effect is not an Android NativeActivity: the port owns the frame loop and calls JNI exports such as `NativeOnCreate`, `NativeOnSurfaceCreated` and `NativeOnDrawFrame`.
-- The Vita and Linux Mass Effect references differ on AudioCore initialization timing. The discrepancy and the initial Switch hypothesis are documented in [Boot sequence](docs/BOOT_SEQUENCE.md).
-- The expected game data is external to this repository. No APK, shared library or proprietary assets are committed.
+- **Native module:** stages the ARM32 library with android32 `so_util`, relocates it, resolves the import table, finalizes the image, runs constructors and calls `JNI_OnLoad`.
+- **EA/JNI startup:** initializes EASP, EAThread, EAIO and EAMIO through the donor exports.
+- **Assets:** extracts `assets/EAMCore.ini` from the APK and the package-specific `published/` tree from a user-provided external ZIP. The JNI asset bridge provides open, openFd, read, skip, close, list and AssetFileDescriptor length operations.
+- **Audio:** provides the donor's AudioTrack constructor and write overloads, with a bounded PCM16 ring and 44.1-to-48 kHz conversion feeding android32 audout. Calls the donor's AudioCore initializer before NativeOnCreate.
+- **Graphics:** creates an EGL GLES2 context on the default Switch window and presents frames through the android32 GL layer. A small GLES2 menu pointer overlay is drawn after the game frame.
+- **Input:** translates Switch buttons to the Android key codes expected by this Gamepad binary, routes both sticks through its generic-motion JNI export and uses touchscreen pointer events for the d-pad menu cursor.
+- **Lifecycle:** runs NativeOnCreate, NativeOnSurfaceCreated and NativeOnDrawFrame in a Switch applet loop; releases input and pauses audio on focus loss.
 
-## Repository layout
+All of the above is source/build verified. Runtime behavior is still unverified on console.
+
+## User-provided game data
+
+The port does not include the commercial APK, native library or game resources. Supply your own files.
+
+Copy the Android Gamepad APK and the external `assets.zip` into:
 
 ```text
-.
-├── .github/workflows/build.yml
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── BOOT_SEQUENCE.md
-│   ├── BUILD_STATUS.md
-│   ├── LICENSING.md
-│   ├── REFERENCE_PROJECTS.md
-│   ├── ROADMAP.md
-│   ├── SOURCE_AUDIT.md
-│   └── SWITCH_RUNTIME_INTERFACES.md
-├── launcher/               # 64-bit NRO launcher
-├── runtime/                # pinned android32 git submodule
-├── source/                 # Mass Effect-specific adapter
-├── third_party/
-├── tools/                  # donor import generation and APK/asset audit
-├── Makefile                # 32-bit NSP payload
-└── build.sh
+/switch/masseffect_nx/
+    <your-game.apk>
+    assets.zip
 ```
 
-## Project principles
+The ZIP must contain the package-specific directory:
 
-- Reuse android32's runtime facilities instead of duplicating them.
-- Treat Dead Space NX as a structural reference, not a source of Mass Effect-specific code or constants.
-- Use the Mass Effect Vita port for its game-specific initialization and compatibility workarounds; do not transplant VitaSDK backends.
-- Use the Linux ARM port for behavioral and diagnostic comparison only. It is GPL-3.0; no Linux-port implementation code is copied into this repository.
-- Never commit proprietary APKs, game shared libraries, or user game data.
-- Record exact upstream revisions and build evidence. Do not call a milestone complete without a reproducible test.
+```text
+Android/data/com.ea.games.meinfiltrator_gamepad/published/
+```
 
-## Reference projects
+The setup stage extracts this content into the port's game directory. The supplied archive is not part of the Git repository or build artifact.
 
-- [android32](https://github.com/aks796/android32)
-- [Dead Space NX](https://github.com/hazevauks/deadspace_nx)
-- [Mass Effect Vita](https://github.com/v-atamanenko/masseffect-vita)
-- [Mass Effect native ARM](https://github.com/EapRules/masseffect-native-arm)
+## Donor audit notes
 
-This repository is an independent community porting effort and is not affiliated with or endorsed by Electronic Arts.
+The user's local donor audit identified an ARM32 ELF and a matching critical-region fingerprint against the native-ARM reference. The full-file SHA-256 differs from that reference, so the port deliberately does not enable raw offset patches solely from the whole-file identity. The 43-region critical fingerprint matches, but this does not prove every offset assumption or every runtime dependency.
+
+The supplied audit also found the expected external archive layout (1,180 published files) and confirmed the two sentinel resources used by the setup validator. The APK manifest was not parsed by that local audit; the shared runtime reads the manifest at launch and checks its package name.
+
+## Known verification gaps
+
+1. Load and relocate the donor on an actual Switch process.
+2. Confirm JNI_OnLoad, EA subsystem startup and NativeOnCreate return without an exception or fault.
+3. Confirm the EGL context, game surface and first non-black frame.
+4. Confirm the external published data is read correctly by the game's own resource loader.
+5. Confirm AudioCore playback and real controller input.
+6. Test menu flow, first mission, saves, pause/resume and longer sessions.
+
+The next useful test is a run on the Switch with the user's APK and ZIP in the folder above, followed by inspection of `/switch/masseffect_nx/debug.log`. Until that exists, the port should be described as **buildable with game-specific bring-up implemented**, not as booting or playable.
+
+## Reference projects and licensing
+
+- [android32](https://github.com/aks796/android32) — shared runtime
+- [Dead Space NX](https://github.com/hazevauks/deadspace_nx) — structural port reference
+- [Mass Effect Vita](https://github.com/v-atamanenko/masseffect-vita) — game-specific behavior reference
+- [Mass Effect native ARM](https://github.com/EapRules/masseffect-native-arm) — behavior and diagnostics reference
+
+The Linux native-ARM repository is GPL-3.0; its implementation code is not copied into this project. Reference-derived behavior is independently implemented. The project is not affiliated with or endorsed by Electronic Arts.

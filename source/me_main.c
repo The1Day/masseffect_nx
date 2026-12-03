@@ -1,10 +1,12 @@
 /*
- * Mass Effect Gamepad adapter for the pinned android32 runtime.
+ * Mass Effect: Infiltrator Gamepad adapter for the pinned android32 runtime.
  *
- * Stage 1: extract the donor .so, load/relocate/resolve it with android32
- * so_util, then seal and execute its ELF constructors and call JNI_OnLoad.
- * EA subsystem startup, game activity objects, renderer callbacks, audio and
- * the frame loop are deliberately separate milestones.
+ * port_load stages and relocates the donor ARM32 library. port_run initializes
+ * the JNI/EA services and AudioCore, creates the GLES2 window, invokes the
+ * game's lifecycle exports and drives NativeOnDrawFrame from the Switch loop.
+ *
+ * CI verifies compilation/linking only. Donor load, first frame, audio, input
+ * and gameplay still require tests on physical Switch hardware.
  */
 #include <stdint.h>
 #include <stdio.h>
