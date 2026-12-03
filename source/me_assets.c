@@ -87,12 +87,86 @@ static int me_check_published_sentinels(void) {
     return rt_file_size(path) == 82112;
 }
 
+/* The APK's dex class list describes Java classes that exist on Android.
+ * This port also provides a small set of native-backed Java shims that are
+ * deliberately not implemented by dex code. android32's FindClass honours
+ * classes.txt strictly once it exists, so these port-owned classes must be
+ * listed there or GetStaticMethodID returns NULL before our JMethodDef table
+ * can dispatch the registered callback.
+ *
+ * This step runs RT_STEP_WITH_ZIP, after android32 has generated classes.txt.
+ * Adding only missing exact lines is idempotent and does not alter the source
+ * APK or its .setup stamp; ensure_classes() regenerates the file on APK change.
+ */
+static void me_ensure_synthetic_jni_classes(void) {
+    static const char *const classes[] = {
+        "com/ea/blast/MainActivity",
+        "com/ea/blast/GetAppDataDirectoryDelegate",
+        "com/ea/blast/SystemAndroidDelegate",
+        "com/ea/blast/DisplayAndroidDelegate",
+        "com/ea/blast/AccelerometerAndroidDelegate",
+        "com/ea/blast/TouchSurfaceAndroid",
+        "com/ea/blast/DeviceOrientationHandlerAndroidDelegate",
+        "com/ea/blast/PowerManagerAndroid",
+        "com/ea/blast/VirtualKeyboardAndroidDelegate",
+        "com/ea/blast/PhysicalKeyboardAndroidDelegate",
+        "com/ea/easp/EASPHandler",
+        "com/ea/easp/VirtualKeyboardAndroidDelegate",
+        "com/ea/EAIO/EAIO",
+        "com/ea/EAMIO/StorageDirectory",
+        "com/ea/games/Util",
+    };
+    enum { CLASS_COUNT = sizeof(classes) / sizeof(classes[0]) };
+    int found[CLASS_COUNT] = {0};
+    char path[512];
+    rt_root_path(path, sizeof(path), "classes.txt");
+
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        /* With no dex list the JNI runtime falls back to its permissive mode,
+         * so there is no need to manufacture a partial classes.txt here. */
+        debugPrintf("[me/jni] classes.txt not present; using JNI fallback class policy\\n");
+        return;
+    }
+
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\\r\\n")] = 0;
+        for (unsigned i = 0; i < CLASS_COUNT; i++)
+            if (!found[i] && !strcmp(line, classes[i]))
+                found[i] = 1;
+    }
+    fclose(f);
+
+    unsigned missing = 0;
+    for (unsigned i = 0; i < CLASS_COUNT; i++)
+        missing += !found[i];
+    if (!missing)
+        return;
+
+    f = fopen(path, "ab");
+    if (!f)
+        fatal_error("Could not update classes.txt with port-owned JNI shim classes.");
+    for (unsigned i = 0; i < CLASS_COUNT; i++) {
+        if (!found[i] && fprintf(f, "%s\\n", classes[i]) < 0) {
+            fclose(f);
+            fatal_error("Could not append a port-owned JNI shim class to classes.txt.");
+        }
+    }
+    if (fclose(f) != 0)
+        fatal_error("Could not finish updating classes.txt.");
+
+    debugPrintf("[me/jni] registered %u port-owned classes in classes.txt\\n", missing);
+}
+
 /* Extract the complete Android APK assets/ tree, not just EAMCore.ini.
  * The Android startup requests splash.png/splash~2x.png through AssetManager
  * before the first visible menu. Those files live in the APK, while published/
  * content lives in the separate assets.zip archive.
  */
 void me_extract_apk_assets(RtSetupCtx *ctx) {
+    me_ensure_synthetic_jni_classes();
+
     const mz_uint count = mz_zip_reader_get_num_files(ctx->apk);
     mz_uint asset_count = 0;
     uint64_t total_bytes = 0;
