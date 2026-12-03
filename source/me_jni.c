@@ -176,15 +176,15 @@ static MeAssetFile *me_asset_open(const char *name) {
             if (traced < 32) {
                 struct stat st;
                 long long size = fstat(fd, &st) == 0 ? (long long)st.st_size : -1;
-                debugPrintf("[me/assets] probe %s -> %s fd=%d size=%lld\\n",
+                debugPrintf("[me/assets] probe %s -> %s fd=%d size=%lld\n",
                             name, path, fd, size);
                 traced++;
             }
         }
         if (fd < 0)
-            debugPrintf("[me/assets] open failed: %s\\n", path);
+            debugPrintf("[me/assets] open failed: %s\n", path);
     } else {
-        debugPrintf("[me/assets] invalid asset name: %s\\n", name ? name : "(null)");
+        debugPrintf("[me/assets] invalid asset name: %s\n", name ? name : "(null)");
     }
 
     /* The donor's JNI layer cannot surface a normal Android IOException.
