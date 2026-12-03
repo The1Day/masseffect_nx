@@ -21,6 +21,7 @@
 #include "me_renderer.h"
 #include "me_input.h"
 #include "rt_applet.h"
+#include "rt_window.h"
 #include "gl_layer.h"
 #include "rt_audout.h"
 #include "rt_boot.h"
@@ -214,14 +215,20 @@ void port_run(void) {
         &g_game, "Java_com_ea_blast_MainActivity_NativeOnCreate");
     uintptr_t surface_addr = so_try_find_addr_rx(
         &g_game, "Java_com_ea_blast_AndroidRenderer_NativeOnSurfaceCreated");
+    uintptr_t surface_changed_addr = so_try_find_addr_rx(
+        &g_game, "Java_com_ea_blast_AndroidRenderer_NativeOnSurfaceChanged");
     uintptr_t draw_addr = so_try_find_addr_rx(
         &g_game, "Java_com_ea_blast_AndroidRenderer_NativeOnDrawFrame");
-    if (!create_addr || !surface_addr || !draw_addr)
+    if (!create_addr || !surface_addr || !surface_changed_addr || !draw_addr)
         fatal_error("Mass Effect donor is missing an activity/renderer callback");
 
     typedef void (*GameVoidFn)(void);
+    typedef void (*GameSurfaceChangedFn)(void *env, void *clazz,
+                                         int width, int height);
     GameVoidFn native_on_create = (GameVoidFn)create_addr;
     GameVoidFn native_on_surface_created = (GameVoidFn)surface_addr;
+    GameSurfaceChangedFn native_on_surface_changed =
+        (GameSurfaceChangedFn)surface_changed_addr;
     GameVoidFn native_on_draw_frame = (GameVoidFn)draw_addr;
 
     debugPrintf("[me] calling NativeOnCreate\n");
@@ -230,6 +237,19 @@ void port_run(void) {
     debugPrintf("[me] calling NativeOnSurfaceCreated\n");
     native_on_surface_created();
     debugPrintf("[me] NativeOnSurfaceCreated returned\n");
+
+    int surface_width = 0, surface_height = 0;
+    dcr_window_size(&surface_width, &surface_height);
+    if (surface_width <= 0 || surface_height <= 0)
+        fatal_error("Switch window has invalid dimensions: %d x %d",
+                    surface_width, surface_height);
+    JClass *renderer_class = jni_class("com/ea/blast/AndroidRenderer");
+    debugPrintf("[me] calling NativeOnSurfaceChanged(%d, %d)\n",
+                surface_width, surface_height);
+    native_on_surface_changed(g_jni_env,
+                              renderer_class ? renderer_class->obj : NULL,
+                              surface_width, surface_height);
+    debugPrintf("[me] NativeOnSurfaceChanged returned\n");
 
     me_orientation_handshake_init(&g_game);
     me_input_init(&g_game);
