@@ -76,7 +76,15 @@ static int me_check_published_sentinels(void) {
         return 0;
 
     rt_root_path(path, sizeof(path), "assets/published/data/weapons.prefabs.sb");
-    return rt_file_size(path) == 28029;
+    if (rt_file_size(path) != 28029)
+        return 0;
+
+    /* The Android shell's CreateDefaultFont() path is redirected to this
+     * game-supplied fallback on Switch. Keep it in the sentinel set so a
+     * damaged/incomplete published tree cannot pass the setup fast path. */
+    rt_root_path(path, sizeof(path),
+                 "assets/published/fonts/EurostileLTStd.ttf");
+    return rt_file_size(path) == 82112;
 }
 
 /* Extract the complete Android APK assets/ tree, not just EAMCore.ini.
@@ -216,7 +224,7 @@ void me_extract_published(RtSetupCtx *ctx) {
     const mz_uint count = mz_zip_reader_get_num_files(&zip);
     mz_uint published_count = 0;
     uint64_t published_bytes = 0;
-    int have_level_index = 0, have_weapons = 0;
+    int have_level_index = 0, have_weapons = 0, have_eurostile = 0;
 
     for (mz_uint i = 0; i < count; i++) {
         mz_zip_archive_file_stat info;
@@ -240,16 +248,19 @@ void me_extract_published(RtSetupCtx *ctx) {
             have_level_index = 1;
         if (!strcmp(relative, "data/weapons.prefabs.sb") && info.m_uncomp_size == 28029)
             have_weapons = 1;
+        if (!strcmp(relative, "fonts/EurostileLTStd.ttf") && info.m_uncomp_size == 82112)
+            have_eurostile = 1;
     }
 
     if (published_count < ME_PUBLISHED_MIN_FILES ||
         published_bytes < ME_PUBLISHED_MIN_BYTES ||
-        !have_level_index || !have_weapons) {
+        !have_level_index || !have_weapons || !have_eurostile) {
         mz_zip_reader_end(&zip);
         fatal_error("%s does not contain the expected Mass Effect Gamepad published/ data "
-                    "(files=%u, bytes=%llu, level_index=%d, weapons=%d).",
+                    "(files=%u, bytes=%llu, level_index=%d, weapons=%d, eurostile=%d).",
                     ME_ASSETS_ZIP, (unsigned)published_count,
-                    (unsigned long long)published_bytes, have_level_index, have_weapons);
+                    (unsigned long long)published_bytes, have_level_index, have_weapons,
+                    have_eurostile);
     }
 
     struct statvfs space;
