@@ -1,14 +1,15 @@
 # Third-party dependencies
 
-This directory is reserved for external dependencies and audited upstream submodules.
+The primary runtime is included as the `runtime/` git submodule, pinned to the exact android32 revision used by Dead Space NX:
 
-No submodules are added in the initial scaffold. Add them only after:
+`50b352cfcf5979026789c25c85d058f55acb2b62`
 
+Do not upgrade this pin until the Mass Effect adapter builds and its integration boundary is verified. Review newer runtime revisions in a separate change.
+
+No other submodules are currently required. Add dependencies only after:
 1. inspecting the upstream repository and build integration;
-2. selecting and recording an exact commit;
-3. reviewing the applicable license and attribution requirements;
-4. confirming that the dependency belongs in this repository rather than being provided by the android32 build environment.
+2. recording an exact commit and license;
+3. confirming the dependency is not already supplied by android32;
+4. documenting why the dependency is required.
 
-Expected primary runtime dependency: **android32**.
-
-Do not vendor proprietary APKs, game shared libraries, or game assets here. Reference repositories are documented in [docs/REFERENCE_PROJECTS.md](../docs/REFERENCE_PROJECTS.md).
+Do not vendor proprietary APKs, game shared libraries, or game assets.
