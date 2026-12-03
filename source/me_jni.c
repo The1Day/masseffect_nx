@@ -109,14 +109,14 @@ static jvalue me_main_activity_get_assets(JObj *self, const jvalue *args,
 static jvalue me_activity_finish(JObj *self, const jvalue *args,
                                  const JMethod *method) {
     (void)self; (void)args; (void)method;
-    debugPrintf("[me/jni] MainActivity.finish ignored during early bring-up\\n");
+    debugPrintf("[me/jni] MainActivity.finish ignored during early bring-up\n");
     return jv_none();
 }
 
 static jvalue me_easp_set_log_enabled(JObj *self, const jvalue *args,
                                       const JMethod *method) {
     (void)self; (void)method;
-    debugPrintf("[me/jni] EASPHandler.setLogEnabled(%u)\\n",
+    debugPrintf("[me/jni] EASPHandler.setLogEnabled(%u)\n",
                 (unsigned)(args ? args[0].z : 0));
     return jv_none();
 }

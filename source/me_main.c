@@ -141,12 +141,12 @@ void port_run(void) {
         fatal_error("Mass Effect donor is missing NativeOnCreate or NativeOnSurfaceCreated");
 
     typedef void (*GameVoidFn)(void);
-    debugPrintf("[me] calling NativeOnCreate\\n");
+    debugPrintf("[me] calling NativeOnCreate\n");
     ((GameVoidFn)create_addr)();
-    debugPrintf("[me] NativeOnCreate returned\\n");
-    debugPrintf("[me] calling NativeOnSurfaceCreated\\n");
+    debugPrintf("[me] NativeOnCreate returned\n");
+    debugPrintf("[me] calling NativeOnSurfaceCreated\n");
     ((GameVoidFn)surface_addr)();
-    debugPrintf("[me] NativeOnSurfaceCreated returned\\n");
+    debugPrintf("[me] NativeOnSurfaceCreated returned\n");
 
     fatal_error("Mass Effect EA startup, AudioCore, NativeOnCreate and surface creation returned. "
                 "The Switch frame loop and input bridge are the next milestone.");
