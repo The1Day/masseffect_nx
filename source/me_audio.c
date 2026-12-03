@@ -384,7 +384,7 @@ void me_audio_core_stop(so_module *module) {
         : 0;
     if (release_address && g_jni_env) {
         typedef void (*AudioCoreReleaseFn)(void *env);
-        debugPrintf("[me/audio] calling AndroidEAAudioCore.Release\\n");
+        debugPrintf("[me/audio] calling AndroidEAAudioCore.Release\n");
         ((AudioCoreReleaseFn)release_address)(g_jni_env);
         jni_exception_report("AndroidEAAudioCore.Release");
     }
@@ -395,5 +395,5 @@ void me_audio_core_stop(so_module *module) {
         g_audio_pump_started = 0;
     }
     rt_audout_close();
-    debugPrintf("[me/audio] AudioCore and audout shut down\\n");
+    debugPrintf("[me/audio] AudioCore and audout shut down\n");
 }
