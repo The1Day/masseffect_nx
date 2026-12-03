@@ -16,5 +16,6 @@ jvalue me_audio_track_write_shorts_mode(JObj *self, const jvalue *args, const JM
 jvalue me_audio_track_write_bytes_mode(JObj *self, const jvalue *args, const JMethod *method);
 
 void me_audio_core_start(so_module *module);
+void me_audio_core_stop(so_module *module);
 
 #endif
