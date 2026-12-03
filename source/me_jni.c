@@ -17,6 +17,7 @@
 #include "dcr_path.h"
 #include "jni.h"
 #include "me_audio.h"
+#include "rt_applet.h"
 #include "so_util.h"
 #include "util.h"
 
@@ -107,20 +108,20 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
 
 static MeAssetFile *me_asset_open(const char *name) {
     char path[768];
-    if (!me_asset_path(name, path, sizeof(path))) {
-        jni_throw("java/io/FileNotFoundException", name ? name : "(null)");
-        return NULL;
+    int fd = -1;
+    if (me_asset_path(name, path, sizeof(path))) {
+        fd = open(path, O_RDONLY);
+        if (fd < 0)
+            debugPrintf("[me/assets] open failed: %s\\n", path);
+    } else {
+        debugPrintf("[me/assets] invalid asset name: %s\\n", name ? name : "(null)");
     }
 
-    int fd = open(path, O_RDONLY);
-    if (fd < 0) {
-        jni_throw("java/io/FileNotFoundException", path);
-        return NULL;
-    }
-
+    /* The donor's JNI layer cannot surface a normal Android IOException.
+     * Always return a typed stream/descriptor; failed opens behave as EOF. */
     MeAssetFile *file = (MeAssetFile *)calloc(1, sizeof(*file));
     if (!file) {
-        close(fd);
+        if (fd >= 0) close(fd);
         jni_throw("java/lang/OutOfMemoryError", "asset file");
         return NULL;
     }
@@ -343,9 +344,9 @@ static jvalue me_storage_ctor(JObj *self, const jvalue *args,
 const JMethodDef jni_method_defs[] = {
     {"com/ea/blast/MainActivity", "GetInstance",
      "()Lcom/ea/blast/MainActivity;", me_main_activity_get_instance},
-    {"android/content/Context", "getAssets",
+    {"com/ea/blast/MainActivity", "getAssets",
      "()Landroid/content/res/AssetManager;", me_main_activity_get_assets},
-    {"android/app/Activity", "finish", "()V", me_activity_finish},
+    {"com/ea/blast/MainActivity", "finish", "()V", me_activity_finish},
 
     {"com/ea/easp/EASPHandler", "setLogEnabled", "(Z)V",
      me_easp_set_log_enabled},
@@ -364,16 +365,16 @@ const JMethodDef jni_method_defs[] = {
 
 
     /* The Gamepad donor asks for these AssetManager operations on InputStream. */
-    {"android/content/res/AssetManager", "open",
+    {"java/io/InputStream", "open",
      "(Ljava/lang/String;)Ljava/io/InputStream;", me_input_open},
-    {"android/content/res/AssetManager", "open",
+    {"java/io/InputStream", "open",
      "(Ljava/lang/String;I)Ljava/io/InputStream;", me_input_open},
-    {"android/content/res/AssetManager", "openFd",
+    {"java/io/InputStream", "openFd",
      "(Ljava/lang/String;)Landroid/content/res/AssetFileDescriptor;", me_input_open_fd},
     {"java/io/InputStream", "read", "([BII)I", me_input_read},
     {"java/io/InputStream", "skip", "(J)J", me_input_skip},
     {"java/io/InputStream", "close", "()V", me_input_close},
-    {"android/content/res/AssetManager", "list", "(Ljava/lang/String;)[Ljava/lang/String;",
+    {"java/io/InputStream", "list", "(Ljava/lang/String;)[Ljava/lang/String;",
      me_asset_list},
     {"android/content/res/AssetFileDescriptor", "getLength", "()J",
      me_asset_fd_length},
