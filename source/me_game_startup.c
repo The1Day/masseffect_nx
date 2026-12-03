@@ -47,24 +47,24 @@ void me_game_startup(so_module *module) {
     if (!easp_handler || !asset_manager || !files_dir || !external_dir)
         fatal_error("Could not allocate Mass Effect's startup JNI objects");
 
-    debugPrintf("[me] EA startup: EASPHandler.initJNI\\n");
+    debugPrintf("[me] EA startup: EASPHandler.initJNI\n");
     easp_init(g_jni_env, easp_handler);
     jni_exception_report("EASPHandler.initJNI");
 
-    debugPrintf("[me] EA startup: EAThread.Init\\n");
+    debugPrintf("[me] EA startup: EAThread.Init\n");
     thread_init(g_jni_env);
     jni_exception_report("EAThread.Init");
 
-    debugPrintf("[me] EA startup: EAIO.StartupNativeImpl\\n");
-    debugPrintf("[me] EAIO paths: files=%s external=%s\\n",
+    debugPrintf("[me] EA startup: EAIO.StartupNativeImpl\n");
+    debugPrintf("[me] EAIO paths: files=%s external=%s\n",
                 jni_utf(files_dir), jni_utf(external_dir));
     eaio_init(g_jni_env, NULL, asset_manager, files_dir, external_dir);
     jni_exception_report("EAIO.StartupNativeImpl");
 
-    debugPrintf("[me] EA startup: EAMIO.StorageDirectory.StartupNativeImpl\\n");
+    debugPrintf("[me] EA startup: EAMIO.StorageDirectory.StartupNativeImpl\n");
     eamio_init(g_jni_env);
     jni_exception_report("EAMIO.StorageDirectory.StartupNativeImpl");
 
-    debugPrintf("[me] EA subsystem startup completed; JNI objects=%d\\n",
+    debugPrintf("[me] EA subsystem startup completed; JNI objects=%d\n",
                 jni_live_objects());
 }

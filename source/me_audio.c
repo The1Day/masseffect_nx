@@ -35,7 +35,7 @@ typedef struct MeAudioTrack {
 static int16_t g_audio_ring[ME_AUDIO_RING_FRAMES * 2];
 static volatile uint32_t g_audio_write_frame;
 static volatile uint32_t g_audio_read_frame;
-static volatile uint64_t g_audio_underruns;
+static volatile uint32_t g_audio_underruns;
 static uint64_t g_resample_phase;
 static uint64_t g_resample_step = ((uint64_t)44100 << 32) / 48000;
 static volatile int g_audio_active;
@@ -352,12 +352,12 @@ void me_audio_core_start(so_module *module) {
 
     if (rt_audout_pump_start(me_audio_fill, NULL, 0x28, -2) == 0) {
         g_audio_pump_started = 1;
-        g_audio_active = 1;
+        __atomic_store_n(&g_audio_active, 1, __ATOMIC_RELEASE);
         me_audio_set_rate(44100);
         debugPrintf("[me/audio] audout pump active: input=44100 Hz output=%u Hz ring=%u frames\n",
                     (unsigned)rt_audout_rate(), (unsigned)ME_AUDIO_RING_FRAMES);
     } else {
-        g_audio_active = 0;
+        __atomic_store_n(&g_audio_active, 0, __ATOMIC_RELEASE);
         debugPrintf("[me/audio] WARNING: Switch audio output unavailable; audio writes will be dropped\n");
     }
 
