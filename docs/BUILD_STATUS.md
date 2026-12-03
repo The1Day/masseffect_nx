@@ -89,4 +89,4 @@ The user ran `tools/audit_donor.py` locally and supplied its output. The APK con
 - External `published/`: 1,180 files, 553,649,300 uncompressed bytes; both reference sentinel files match expected sizes.
 - `libMassEffect.so` has expected size but a different whole-file SHA-256 from the single reference build.
 - The reference validator includes a 43-region SHA-256 fallback for alternate binaries of the expected size/ELF identity. The audit utility now implements that exact ordered-region digest.
-- CI run [47053064291](https://github.com/The1Day/masseffect_nx/actions/runs/47053064291): audit utility validation passed; NSP compilation was still running at the time of this update.
+- CI run [47053064291](https://github.com/The1Day/masseffect_nx/actions/runs/47053064291): audit utility validation passed; 32-bit NSP build and artifact upload succeeded. Launcher NRO was skipped because `launcher/icon.jpg` is still absent. Artifact ID `15693419314`.
