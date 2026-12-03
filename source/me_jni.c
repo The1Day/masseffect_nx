@@ -44,14 +44,14 @@ static jvalue me_eaio_startup(JObj *self, const jvalue *args,
         : 0;
     if (!address) {
         debugPrintf("[me/jni] EAIO.Startup: no separate native export; "
-                    "StartupNativeImpl was already called\\n");
+                    "StartupNativeImpl was already called\n");
         return jv_none();
     }
 
     typedef void (*EaIoStartupFn)(void *env, void *clazz, void *asset_manager);
     EaIoStartupFn startup = (EaIoStartupFn)address;
     void *asset_manager = args ? args[0].l : NULL;
-    debugPrintf("[me/jni] forwarding EAIO.Startup to donor export\\n");
+    debugPrintf("[me/jni] forwarding EAIO.Startup to donor export\n");
     startup(g_jni_env, NULL, asset_manager);
     jni_exception_report("EAIO.Startup");
     return jv_none();
