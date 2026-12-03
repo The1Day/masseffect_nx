@@ -712,22 +712,17 @@ const JMethodDef jni_method_defs[] = {
     {"com/ea/EAMIO/StorageDirectory", "GetDedicatedDirectory",
      "()Ljava/lang/String;", me_storage_dedicated},
     { "com/ea/blast/SystemAndroidDelegate", "<init>", "()V", me_platform_noop },
-    { "com/ea/blast/SystemAndroidDelegate", "GetAccelerometerCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetAccelerometerCount", "()I", me_platform_one },
     { "com/ea/blast/SystemAndroidDelegate", "GetCameraCount", "()I", me_platform_zero },
     { "com/ea/blast/SystemAndroidDelegate", "GetCompassCount", "()I", me_platform_zero },
-    { "com/ea/blast/SystemAndroidDelegate", "GetGyroscopeCount", "()I", me_platform_zero },
-    { "com/ea/blast/SystemAndroidDelegate", "GetMicrophoneCount", "()I", me_platform_zero },
-    { "com/ea/blast/SystemAndroidDelegate", "GetTouchPadCount", "()I", me_platform_zero },
-    { "com/ea/blast/SystemAndroidDelegate", "GetTouchScreenCount", "()I", me_platform_zero },
-    { "com/ea/blast/SystemAndroidDelegate", "GetTrackBallCount", "()I", me_platform_zero },
-    { "com/ea/blast/SystemAndroidDelegate", "GetVibratorCount", "()I", me_platform_zero },
-    /* EAMCore unconditionally builds/uses these virtual modules; report the
-     * profile expected by the donor and synthesize input through the port. */
-    { "com/ea/blast/SystemAndroidDelegate", "GetAccelerometerCount", "()I", me_platform_one },
     { "com/ea/blast/SystemAndroidDelegate", "GetGyroscopeCount", "()I", me_platform_one },
     { "com/ea/blast/SystemAndroidDelegate", "GetMicrophoneCount", "()I", me_platform_one },
     { "com/ea/blast/SystemAndroidDelegate", "GetTouchPadCount", "()I", me_platform_one },
     { "com/ea/blast/SystemAndroidDelegate", "GetTouchScreenCount", "()I", me_platform_one },
+    { "com/ea/blast/SystemAndroidDelegate", "GetTrackBallCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetVibratorCount", "()I", me_platform_zero },
+    /* These logical peripherals are synthesized by the Switch adapter;
+     * EAMCore still needs their module factories present. */
     { "com/ea/blast/SystemAndroidDelegate", "GetApplicationVersionCode", "()I", me_application_version_code },
     { "com/ea/blast/SystemAndroidDelegate", "GetApplicationVersion", "()Ljava/lang/String;", me_application_version },
     { "com/ea/blast/SystemAndroidDelegate", "IsBatteryStateAvailable", "()Ljava/lang/String;", me_platform_string },
