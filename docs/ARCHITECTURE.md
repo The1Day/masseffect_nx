@@ -2,9 +2,9 @@
 
 ## 1. Goal
 
-Run the Android ARM32 build of Mass Effect: Infiltrator on Nintendo Switch while keeping the platform runtime in **android32** and keeping this repository focused on game-specific adaptation.
+Run the Android Gamepad build of Mass Effect: Infiltrator on Nintendo Switch using the shared **android32** Horizon runtime. This repository supplies the game-specific adapter only.
 
-The target is the Android **Gamepad** edition. Exact APK identity, ABI metadata, imported symbols, and asset layout must be revalidated from the actual user-provided files before they become implementation assumptions.
+The target package documented by the reference sources is `com.ea.games.meinfiltrator_gamepad`; the native module is expected at `lib/armeabi/libMassEffect.so`. These values still need to be checked against the actual uploaded APK before they are used as hard build constraints.
 
 ## 2. Runtime layering
 
@@ -15,101 +15,124 @@ The target is the Android **Gamepad** edition. Exact APK identity, ABI metadata,
                      |
                      v
 +-------------------------------------------+
-| android32                                 |
-| ARM32 execution and Android compatibility|
-| Runtime/platform services                 |
+| android32 runtime (runtime/)              |
+| - ARM32 execution and Bionic compatibility|
+| - shared .so loading / relocation         |
+| - generic JNI core                        |
+| - EGL/GLES, audio and Switch services     |
+| - APK/path/setup/lifecycle infrastructure |
 +-------------------------------------------+
                      |
                      v
 +-------------------------------------------+
-| masseffect_nx adapter                     |
-| - game bootstrap and lifecycle            |
-| - Mass Effect JNI/application glue        |
-| - game-specific platform mappings         |
-| - input translation                       |
-| - Mass Effect compatibility patches       |
+| masseffect_nx game adapter                |
+| - port_setup_plan / port_load / port_run  |
+| - Mass Effect JNI tables and Java shims   |
+| - EA/engine startup sequence              |
+| - external game-data access                |
+| - AudioCore / AudioTrack adaptation       |
+| - controller, touch and cursor mapping    |
+| - validated Mass Effect-specific patches  |
 +-------------------------------------------+
                      |
                      v
 +-------------------------------------------+
-| Original Android ARM32 game code + assets |
+| Original Android ARM32 game code + data   |
+| libMassEffect.so + assets/EAMCore.ini     |
+| assets/published/                          |
 +-------------------------------------------+
 ```
 
-This is the intended ownership model. The precise interfaces exposed by android32 are not yet audited in this repository; the diagram does not imply that every Android API used by the game is already supported.
+## 3. Confirmed android32 port contract
 
-## 3. Component ownership
+The pinned runtime exposes a specific integration model (see `runtime/source/rt_boot.h`, `runtime/source/dcr_setup.h`, `runtime/source/so_util.h`, and `runtime/runtime.mk`):
 
-| Area | Intended owner | Work in this repository |
+- The port provides `source/port_config.h`; the runtime's `rt_settings.h` includes it.
+- The port defines `const RtSetupPlan port_setup_plan` to describe libraries and setup steps.
+- The runtime's main boot handles common logging, paths, applet lifecycle, APK discovery/manifest checks, setup/update, scheduler and self-tests.
+- The port implements `int port_load(const char *apk)` and `void port_run(void)`.
+- The port provides JNI method/field/class hierarchy tables; the generic JNI object model and dispatch core live in android32.
+- The loader sequence is `so_load` → `so_relocate` → `so_resolve` → optional writable phase → `so_finalize` → `so_flush_caches`; constructors are explicitly run with `so_execute_init_array`.
+- `runtime/tools/gen_imports.py` generates `source/imports.c` from the donor's undefined symbols, available runtime/port shims and `tools/imports.cfg`. It rejects unresolved required imports.
+
+Dead Space NX demonstrates this contract in `source/ds_main.c`, `source/ds_loader.c`, `source/ds_java.c`, `source/ds_game.c`, `source/ds_assets.c`, and `source/ds_audio.c`.
+
+## 4. Responsibility boundaries
+
+| Area | Owner | Mass Effect adapter work |
 |---|---|---|
-| Horizon/Switch application entry and platform integration | android32 / Switch-side shell | Integrate through the supported project interface |
-| ARM32 loading and execution | android32 | No duplicate loader |
-| Bionic/libc compatibility | android32 | Add only narrowly scoped missing shims if demonstrated necessary |
-| JNI runtime and common Android compatibility | android32 | Add Mass Effect-specific JNI registrations/bridge behavior |
-| EGL/GLES path | android32 | Verify required GLES/EGL calls and extensions; add no parallel graphics stack by default |
-| Audio platform backend | android32 | Adapt Mass Effect/EA audio initialization to the available backend |
-| EA/Game initialization sequence | Mass Effect adapter | Port and validate game-specific startup sequence |
-| Game compatibility patches | Mass Effect adapter | Port selectively from the Vita reference and validate on target |
-| Controller/touch mapping | Mass Effect adapter + runtime input facilities | Translate Switch controls into the game's expected input model |
-| Game code and data | Original Android release | User-supplied; not committed to this repository |
+| Horizon entry, process setup, common lifecycle | android32 | Use runtime interfaces/callbacks |
+| ARM32 shared-library loading and relocation | android32 `so_util` | Call existing loader and validate target imports |
+| Bionic and common NDK shims | android32 | Add only proven missing shims |
+| JNI VM core/object model | android32 | Define Mass Effect-specific classes, fields and method handlers |
+| APK discovery, manifest, library extraction | android32 setup infrastructure | Define target package/library role and setup plan |
+| EGL/GLES backend | android32 | Verify exact target GL imports/profile/extensions |
+| Switch audio output | android32 `rt_audout` | Adapt the game's AudioTrack/AudioCore output and sample rate |
+| HID controller sampling | android32 `rt_pad` | Translate Switch pad state into game callbacks |
+| EA/game initialization | Mass Effect adapter | Preserve and verify the target's actual call sequence |
+| Game assets | User-provided data | Mount/serve expected paths; no proprietary data in Git |
+| Game compatibility patches | Mass Effect adapter | Port only individually validated, version-matched patches |
 
-## 4. Reference-project boundaries
+## 5. Mass Effect-specific execution model
 
-### Dead Space NX
+The Linux ARM reference explicitly documents that this game is **not** driven through `ANativeActivity_onCreate`. The port owns the frame loop and calls the library's JNI exports.
 
-Use as the principal structural reference for an Android32-backed Nintendo Switch game port: application organization, runtime integration patterns, build integration, and controller adaptation.
+The current reference implementation identifies these lifecycle exports:
+- `JNI_OnLoad`
+- `Java_com_ea_blast_MainActivity_NativeOnCreate`
+- `Java_com_ea_blast_AndroidRenderer_NativeOnSurfaceCreated`
+- `Java_com_ea_blast_AndroidRenderer_NativeOnDrawFrame`
 
-Do not assume its interfaces or file layout are identical to the Mass Effect requirements. Inspect the actual checked-out revision before copying or adapting code.
+The Gamepad build also exposes a gamepad-specific motion callback in the Linux reference:
+`Java_com_ea_games_meinfiltrator_1gamepad_MassEffectActivity_NativeDispatchGenericMotionEvent`.
 
-### android32
+Other key callback families include keyboard, pointer/touch and accelerometer JNI exports. The exact export set and function ABI must be checked against the uploaded APK's `libMassEffect.so`.
 
-This is the runtime foundation. First determine its current build integration, exported interfaces, submodule/dependency requirements, and supported Android compatibility surface. Prefer the runtime's existing facilities over local reimplementations.
+## 6. Graphics, audio and input
 
-### Mass Effect Vita
+### Graphics
 
-Use as the game-specific technical reference:
-- Mass Effect/EA initialization order;
-- game-specific JNI/application glue;
-- resource and asset expectations;
-- known compatibility workarounds and patches;
-- game input behavior where relevant.
+Do not copy Dead Space's GLES1 assumptions. The Mass Effect reference tree contains conflicting GL clues: its binary dependency notes include `libGLESv1_CM.so`, while the Linux port describes/request an ES2 context and shader path. Resolve this against the actual donor ELF's imports, dynamic dependencies, shader formats and runtime calls before selecting the adapter path.
 
-Vita-specific APIs and backends (for example, VitaSDK kernel, controller, audio, and graphics APIs) are not portable and must not be copied as if they were Horizon APIs.
+### Audio
 
-### Other references
+The Mass Effect Linux reference explicitly initializes `AndroidEAAudioCore_Init` with an Android `AudioTrack` compatibility object, stereo PCM16 and a 44.1 kHz engine rate. android32's Switch output is a 48 kHz stereo PCM16 queue. The adapter must bridge this deliberately (including rate conversion/buffering where required); it must not copy the Vita audio-port code.
 
-- `MassEffectInfiltratorRevived`: supplementary game-specific research.
-- `masseffect-native-arm`: supplementary diagnostics and comparison for Android ARM startup behavior; not the Switch runtime foundation.
-- `mc4_nx`: additional Android32-on-Switch integration example where useful.
+### Input
 
-## 5. Startup sequence
+The Gamepad build has a dedicated JNI generic-motion callback in addition to key and pointer callbacks. The Vita/Linux ports use virtual touch regions and a software cursor for touch-oriented menus. On Switch, implement the mapping using android32's HID sampling and game-specific JNI callbacks; do not transplant Vita controller APIs.
 
-The exact sequence must be recovered from source and verified against the target runtime. At a high level, implementation will need to:
+## 7. Game data
 
-1. Start the android32-backed application environment.
-2. Resolve and load the original game library using android32's supported mechanism.
-3. Provide required application, JNI, and platform services.
-4. Reproduce the game's required EA/engine initialization order.
-5. Mount or expose the expected game data paths.
-6. Initialize graphics, audio, and input through the existing runtime backends.
-7. Enter the game's lifecycle/frame loop using the supported integration model.
+The reference Linux project documents the expected external tree as:
 
-Do not reorder EAIO or other engine startup calls based on guesswork. Record the exact call sequence and evidence in the implementation notes once the source is audited.
+```text
+masseffect/
+├── assets/
+│   ├── EAMCore.ini
+│   └── published/
+└── lib/
+    └── armeabi/
+        └── libMassEffect.so
+```
 
-## 6. Design constraints
+The native library may be extracted from the APK by the runtime setup plan. The asset bundle is a separate user-provided input in this project and must be inspected to confirm its exact layout. Keep APKs, `libMassEffect.so`, and `assets/published/` out of Git.
+
+## 8. Design constraints
 
 - One ARM32 runtime, not two.
-- One owner for each low-level platform responsibility.
-- No proprietary APKs, game shared libraries, or copyrighted game data in Git.
-- Keep game-specific patches isolated and documented with their reason and source.
-- Avoid broad compatibility hacks until an observed failure is reproducible.
-- Keep the project buildable in small increments; do not claim a milestone without logs or a reproducible test.
+- The initial runtime baseline should match Dead Space NX's pinned android32 commit; later runtime upgrades are separate, reviewable changes.
+- No GPL-3.0 Linux reference implementation code is copied into this repository.
+- No VitaSDK, VitaGL, kubridge, sceKernel, sceAudio or sceCtrl backend code is used on Switch.
+- No raw game offsets or binary patches are enabled until verified against the target library.
+- Distinguish compile, library load, engine init, menu, gameplay and packaging milestones.
 
-## 7. Open architecture questions
+## 9. Open questions
 
-- What exact adapter/API does the selected android32 revision expose to game ports?
-- How does Dead Space NX wire its game-specific library and Android/JNI calls into android32?
-- Which JNI methods, Android services, EGL/GLES features, and audio functions does this Mass Effect release actually require?
-- What is the exact EA initialization order for this release?
-- Which Vita patches are genuinely game-specific and which are Vita backend workarounds?
-- What game data directories and files are required at runtime?
+- Validate the actual uploaded APK package/version/ABI and ELF headers.
+- Inventory all target undefined imports/exports and the exact calling convention.
+- Resolve GLES1/GLES2 evidence against the actual library.
+- Inspect the supplied assets archive and identify exact root/data paths.
+- Confirm the runtime's VM/JNI initialization time relative to the port's constructors.
+- Validate audio initialization order and 44.1-to-48 kHz handling on Switch.
+- Determine which Vita patches are needed after the Switch boot path is working.
