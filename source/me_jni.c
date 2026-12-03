@@ -110,6 +110,17 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     if (!strncmp(p, "assets/", 7))
         p += 7;
 
+    /* EASP's Android resource loader probes resource_Android.cfg under
+     * WinSet/Package/ and WinSet/Package/Android/, but the APK stores the
+     * configuration one level above, at EASP/WinSet/resource_Android.cfg.
+     * Keep the PackedFile entries inside that config relative to WinSet:
+     * Package/Android/EASP.package and EASP1.package are present there.
+     */
+    if (!strcmp(p, "EASP/WinSet/Package/resource_Android.cfg") ||
+        !strcmp(p, "EASP/WinSet/Package/Android/resource_Android.cfg")) {
+        p = "EASP/WinSet/resource_Android.cfg";
+    }
+
     if (!*p)
         return 0;
 
