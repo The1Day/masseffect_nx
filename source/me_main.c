@@ -15,6 +15,10 @@
 #include "jni.h"
 #include "me_game_startup.h"
 #include "me_audio.h"
+#include "me_renderer.h"
+#include "me_input.h"
+#include "rt_applet.h"
+#include "gl_layer.h"
 #include "rt_boot.h"
 #include "rt_settings.h"
 #include "so_util.h"
@@ -132,24 +136,47 @@ void port_run(void) {
     me_start_native_module();
     me_game_startup(&g_game);
     me_audio_core_start(&g_game);
+    me_renderer_init();
 
     uintptr_t create_addr = so_try_find_addr_rx(
         &g_game, "Java_com_ea_blast_MainActivity_NativeOnCreate");
     uintptr_t surface_addr = so_try_find_addr_rx(
         &g_game, "Java_com_ea_blast_AndroidRenderer_NativeOnSurfaceCreated");
-    if (!create_addr || !surface_addr)
-        fatal_error("Mass Effect donor is missing NativeOnCreate or NativeOnSurfaceCreated");
+    uintptr_t draw_addr = so_try_find_addr_rx(
+        &g_game, "Java_com_ea_blast_AndroidRenderer_NativeOnDrawFrame");
+    if (!create_addr || !surface_addr || !draw_addr)
+        fatal_error("Mass Effect donor is missing an activity/renderer callback");
 
     typedef void (*GameVoidFn)(void);
+    GameVoidFn native_on_create = (GameVoidFn)create_addr;
+    GameVoidFn native_on_surface_created = (GameVoidFn)surface_addr;
+    GameVoidFn native_on_draw_frame = (GameVoidFn)draw_addr;
+
     debugPrintf("[me] calling NativeOnCreate\n");
-    ((GameVoidFn)create_addr)();
+    native_on_create();
     debugPrintf("[me] NativeOnCreate returned\n");
     debugPrintf("[me] calling NativeOnSurfaceCreated\n");
-    ((GameVoidFn)surface_addr)();
+    native_on_surface_created();
     debugPrintf("[me] NativeOnSurfaceCreated returned\n");
 
-    fatal_error("Mass Effect EA startup, AudioCore, NativeOnCreate and surface creation returned. "
-                "The Switch frame loop and input bridge are the next milestone.");
+    me_input_init(&g_game);
+    debugPrintf("[me] entering Switch frame loop\n");
+    while (appletMainLoop() && !rt_exit_requested()) {
+        rt_applet_poll();
+        if (rt_exit_requested())
+            break;
+        if (!rt_focused()) {
+            svcSleepThread(50000000ll);
+            continue;
+        }
+        me_input_poll();
+        native_on_draw_frame();
+        me_renderer_swap();
+    }
+    debugPrintf("[me] frame loop ended (%u EGL frame(s))\n",
+                (unsigned)dcr_gl_frames());
+    rt_applet_stop();
+    me_renderer_close();
 }
 
 const char *port_apk_help(void) {
