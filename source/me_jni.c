@@ -364,14 +364,16 @@ const JMethodDef jni_method_defs[] = {
 
 
     /* The Gamepad donor asks for these AssetManager operations on InputStream. */
-    {"java/io/InputStream", "open",
+    {"android/content/res/AssetManager", "open",
      "(Ljava/lang/String;)Ljava/io/InputStream;", me_input_open},
-    {"java/io/InputStream", "openFd",
+    {"android/content/res/AssetManager", "open",
+     "(Ljava/lang/String;I)Ljava/io/InputStream;", me_input_open},
+    {"android/content/res/AssetManager", "openFd",
      "(Ljava/lang/String;)Landroid/content/res/AssetFileDescriptor;", me_input_open_fd},
     {"java/io/InputStream", "read", "([BII)I", me_input_read},
     {"java/io/InputStream", "skip", "(J)J", me_input_skip},
     {"java/io/InputStream", "close", "()V", me_input_close},
-    {"java/io/InputStream", "list", "(Ljava/lang/String;)[Ljava/lang/String;",
+    {"android/content/res/AssetManager", "list", "(Ljava/lang/String;)[Ljava/lang/String;",
      me_asset_list},
     {"android/content/res/AssetFileDescriptor", "getLength", "()J",
      me_asset_fd_length},
