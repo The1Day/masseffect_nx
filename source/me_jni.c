@@ -566,6 +566,74 @@ static jvalue me_content_ready(JObj *self, const jvalue *args,
     return jv_z(1);
 }
 
+/* The APK's com/ea/games/Util helper supplies the content root and manifest
+ * package identity to EASP. Assets are installed before launch, so the
+ * content-ready gate is always true. Keep the strings cached: DeleteLocalRef
+ * is intentionally a no-op in this JNI runtime and these getters are reused.
+ */
+static JObj *g_me_util_content_path;
+static JObj *g_me_util_package;
+
+static JObj *me_cached_jni_string(JObj **slot, const char *value) {
+    JObj *cached = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+    if (cached)
+        return jni_retain(cached);
+
+    JObj *candidate = jni_str(value ? value : "");
+    if (!candidate)
+        return NULL;
+
+    JObj *expected = NULL;
+    if (__atomic_compare_exchange_n(slot, &expected, candidate, 0,
+                                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        return jni_retain(candidate);
+
+    jni_release(candidate);
+    return expected ? jni_retain(expected) : NULL;
+}
+
+static jvalue me_util_get_total_memory(JObj *self, const jvalue *args,
+                                       const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_j(256);
+}
+
+static jvalue me_util_get_content_path(JObj *self, const jvalue *args,
+                                       const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    char path[512];
+    snprintf(path, sizeof(path), "%s/assets", me_engine_path(dcr_game_root()));
+    return jv_l(me_cached_jni_string(&g_me_util_content_path, path));
+}
+
+static jvalue me_util_get_package(JObj *self, const jvalue *args,
+                                  const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_l(me_cached_jni_string(&g_me_util_package, DCR_PKG_NAME));
+}
+
+/* EASP has a separate virtual-keyboard class from the BLAST activity class.
+ * Switch text entry is not currently required by the port, but all callbacks
+ * must exist because EASP constructs and queries this delegate during startup.
+ */
+static jvalue me_easp_keyboard_is_visible(JObj *self, const jvalue *args,
+                                          const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_z(0);
+}
+
+static jvalue me_easp_keyboard_set_cursor(JObj *self, const jvalue *args,
+                                          const JMethod *method) {
+    (void)self; (void)method;
+    static unsigned logged;
+    if (logged < 8) {
+        logged++;
+        debugPrintf("[me/jni] EASP VirtualKeyboard.SetCursor(%d, %d) ignored\\n",
+                    args ? args[0].i : 0, args ? args[1].i : 0);
+    }
+    return jv_none();
+}
+
 /* The donor's GetAppDataDirectoryDelegate reports the game tree, not
  * Android's private files directory. Assets are rooted at <game>/assets and
  * published/ is one level below the root in the donor's virtual filesystem.
@@ -812,7 +880,31 @@ const JMethodDef jni_method_defs[] = {
     { "com/ea/blast/PhysicalKeyboardAndroidDelegate", "IsNavigationVisible", "()Z", me_platform_false },
     { "com/ea/blast/VirtualKeyboardAndroidDelegate", "OnPhysicalKeyboardVisibilityChanged", "(Z)V", me_platform_noop },
 
+    { "com/ea/games/Util", "getTotalMemory", "()J", me_util_get_total_memory },
     { "com/ea/games/Util", "isContentReady", "()Z", me_content_ready },
+    { "com/ea/games/Util", "getContentPath", "()Ljava/lang/String;", me_util_get_content_path },
+    { "com/ea/games/Util", "getPackage", "()Ljava/lang/String;", me_util_get_package },
+
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "<init>", "()V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "IsVisible", "()Z", me_easp_keyboard_is_visible },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "OnPhysicalKeyboardVisibilityChanged", "(Z)V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "SetEnterKeyLabel", "(I)V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "SetLayout", "(I)V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "SetShiftEnabled", "(Z)V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "Shutdown", "()V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "UserSetVisible", "(Z)V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "SetText", "(Ljava/lang/String;)V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "SetMaxTextLength", "(I)V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "OnUpdate", "()V", me_platform_noop },
+    { "com/ea/easp/VirtualKeyboardAndroidDelegate", "SetCursor", "(II)V", me_easp_keyboard_set_cursor },
+
+    /* Complete the BLAST keyboard delegate contract as well. */
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "OnPhysicalKeyboardVisibilityChanged", "(Z)V", me_platform_noop },
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "SetEnterKeyLabel", "(I)V", me_platform_noop },
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "SetLayout", "(I)V", me_platform_noop },
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "SetShiftEnabled", "(Z)V", me_platform_noop },
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "Shutdown", "()V", me_platform_noop },
+
     {NULL, NULL, NULL, NULL},
 };
 
