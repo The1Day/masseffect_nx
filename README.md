@@ -4,7 +4,7 @@ Independent homebrew porting project targeting **Mass Effect: Infiltrator, Andro
 
 The port reuses the shared **android32** runtime for Horizon OS. This repository contains the game-specific loader adapter, JNI/EA startup, external asset handling, AudioTrack bridge, GLES2 renderer, Switch controller input and frame loop.
 
-> **Current status:** the port loads its ARM32 module, completes JNI/EA startup, creates the EGL surface and enters the frame loop on Switch. The current Atmosphère crash dump identifies a FreeType failure while the game requests Android's missing `/system/fonts/DroidSans.ttf`. `main` now redirects Android system-font requests to the game's supplied `EurostileLTStd.ttf` fallback and checks that font during asset setup. The redirect is committed but still needs a new hardware run; the main menu, gameplay and save/load are **not yet verified**.
+> **Current status:** the port loads its ARM32 module, completes JNI/EA startup, creates the EGL surface and enters the frame loop on Switch. The earlier FreeType crash from missing Android `/system/fonts/DroidSans.ttf` was passed by redirecting system-font requests to the game's `EurostileLTStd.ttf`. The latest crash is a different null dereference in `EA::Text::Typesetter::UpdateFontSelection()` after `FontServer::GetFont()` returns `NULL`. `main` now includes the EASP helper methods and resource-config path correction needed to continue diagnosing font/style loading. The new build is successful; a hardware retest is pending. The main menu, gameplay and save/load are **not yet verified**.
 
 ## Architecture
 
@@ -35,24 +35,20 @@ The runtime submodule is pinned to android32 commit `50b352cfcf5979026789c25c85d
 
 ## Latest build
 
-- **Last successful main baseline:** `8c3cc71b449eb2a9d4b70f59cd66b98f26711d6d`
-- **CI:** [Run #97 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47220554718)
-- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47220554718/artifacts)
-- **Artifact ID:** `15782310717`
-- **Artifact size:** 6,503,413 bytes
-
-The Android system-font redirect, missing JNI delegate handlers and fallback-font validation were committed after this baseline. Their current `main` build is being checked separately.
+- **Main commit:** `11d46756bb359c0763c59e2181e2de6ed114c115`
+- **CI:** [Run #111 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47229610033)
+- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47229610033/artifacts)
+- **Artifact ID:** `15786640207`
+- **Artifact size:** 6,505,891 bytes
 - **Artifact contents:** 32-bit `masseffect_nx.nsp` and 64-bit launcher `masseffect_nx.nro`
 
-The workflow validates the donor audit utility and generated import coverage, builds the libnx32 and Mesa32 dependencies, compiles/links the 32-bit payload, builds the 64-bit launcher and uploads the outputs.
-
-This is a successful **cross-build** only. No physical-console load, game initialization, first frame, audio output or gameplay test has been recorded.
+This build includes the system-font fallback, EASP `Util` JNI methods, both BLAST/EASP keyboard delegates, and the correction for EASP's misplaced `resource_Android.cfg` lookup. This is a successful **cross-build** only; the changes still need a new physical-Switch run.
 
 ## Bring-up implemented so far
 
 - **Native module:** stages the ARM32 library with android32 `so_util`, relocates it, resolves the import table, finalizes the image, runs constructors and calls `JNI_OnLoad`.
-- **EA/JNI startup:** initializes EASP, EAThread, EAIO and EAMIO through the donor exports. All three EAMIO directory getters share a tested writable directory, selected from `saves`, `data/files` or `external/files`.
-- **Assets:** extracts `assets/EAMCore.ini` from the APK and the package-specific `published/` tree from a user-provided external ZIP. The JNI asset bridge provides open, openFd, read, skip, close, list and AssetFileDescriptor length operations. Both relative and absolute Android external-storage paths are normalized to the extracted tree. Android `/system/fonts/*` requests are redirected to the title's own `EurostileLTStd.ttf`; setup validates that the fallback file is present and has the expected size.
+- **EA/JNI startup:** initializes EASP, EAThread, EAIO and EAMIO through the donor exports. Implements `com/ea/games/Util.getPackage()`, `getContentPath()` and `getTotalMemory()`, plus the separate EASP virtual-keyboard delegate contract. All three EAMIO directory getters share a tested writable directory, selected from `saves`, `data/files` or `external/files`.
+- **Assets:** extracts `assets/EAMCore.ini` and the complete APK `assets/` tree, plus the package-specific `published/` tree from a user-provided external ZIP. The JNI asset bridge provides open, openFd, read, skip, close, list and AssetFileDescriptor length operations. Both relative and absolute Android external-storage paths are normalized to the extracted tree. Android `/system/fonts/*` requests are redirected to the title's own `EurostileLTStd.ttf`; setup validates that the fallback file is present and has the expected size. EASP's two incorrect `resource_Android.cfg` lookup paths are mapped to the file's actual APK location.
 - **Audio:** provides the donor's AudioTrack constructor and write overloads, with a bounded PCM16 ring and 44.1-to-48 kHz conversion feeding android32 audout. Calls the donor's AudioCore initializer before NativeOnCreate.
 - **Graphics:** creates an EGL GLES2 context on the default Switch window and presents frames through the android32 GL layer. A small GLES2 menu pointer overlay is drawn after the game frame.
 - **Input:** translates Switch buttons to the Android key codes expected by this Gamepad binary, routes both sticks through its generic-motion JNI export and uses touchscreen pointer events for the d-pad menu cursor.
@@ -88,15 +84,17 @@ The supplied audit also found the expected external archive layout (1,180 publis
 
 ## Current crash analysis and verification gaps
 
-The latest Atmosphère dump reports a Data Abort at donor offset `0x5F81E4`, inside `FT_Request_Size`. The saved return address maps to `im::FreeTypeFont::C1(const char*, float)` immediately after `FT_Set_Char_Size`; the constructor was called by `im::IFont::CreateDefaultFont()`, which hard-codes `/system/fonts/DroidSans.ttf`. That Android system font is not present on Switch. The port now maps all `/system/fonts/*` paths to the game's `assets/published/fonts/EurostileLTStd.ttf`, following the path-handling approach in the native-ARM reference. The code fix is build- and hardware-retest pending.
+The previous crash at donor offset `0x5F81E4` inside FreeType's `FT_Request_Size` was traced to the absent Android system font `/system/fonts/DroidSans.ttf`. `main` redirects all `/system/fonts/*` requests to the shipped `assets/published/fonts/EurostileLTStd.ttf`; the setup stage validates that file's presence and expected size.
 
-1. Verify the fallback-font redirect opens successfully and gets past the EA splash.
-2. Confirm the first non-black rendered game frame and main menu.
-3. Confirm the external published data is read correctly by the game's own resource loader.
-4. Confirm AudioCore playback and real controller input.
-5. Test menu flow, first mission, saves, pause/resume and longer sessions.
+The latest Atmosphère dump is a separate Data Abort at donor offset `0x83110C`, inside `EA::Text::Typesetter::UpdateFontSelection()`. Disassembly shows the typesetter calls the `EA::Text::FontServer::GetFont(...)` virtual method; it returns `NULL`, and the next instruction dereferences that pointer. This does **not** prove a glyph-cache failure. The leading investigation is now whether EASP resource setup and EAText style/font-face registration complete correctly.
 
-The next useful test is a run on the Switch with the user's APK and ZIP in the folder above, followed by inspection of `/switch/masseffect_nx/debug.log`. Until that exists, the port should be described as **buildable with game-specific bring-up implemented**, not as booting or playable.
+The latest `debug(7).log` also showed that `com/ea/games/Util.getPackage()` was unimplemented, the EASP-specific virtual keyboard class and `SetCursor(II)V` were missing, and EASP looked for `resource_Android.cfg` under `WinSet/Package/` although the APK stores it at `EASP/WinSet/resource_Android.cfg`. `main` now implements the Util methods, the EASP keyboard delegate methods, and redirects both incorrect config lookup variants to the actual APK asset. These changes compile in CI but are not yet verified on hardware.
+
+1. Retest on Switch and confirm `Util.getPackage`, `Util.getContentPath` and `Util.getTotalMemory` callbacks appear in the log.
+2. Confirm EASP opens `resource_Android.cfg` and both `Package/Android/EASP.package` resources without missing-file messages.
+3. Determine why `FontServer::GetFont()` returns `NULL`; verify the style sheet and font-face registration path.
+4. Confirm the first non-black rendered game frame and main menu.
+5. Confirm published resources, AudioCore playback, controller input, gameplay and save/load.
 
 ## Reference projects and licensing
 
