@@ -1,72 +1,76 @@
 # Implementation roadmap
 
-The work is split into verifiable milestones. Later milestones depend on evidence from earlier ones.
+Milestones are evidence-based. A compile is not a game boot, and a game boot is not proof of gameplay.
 
-## M0 — Source and interface audit
+## M0 — Source and donor audit
 
-- [ ] Inspect the actual android32 tree, build scripts, exported interfaces, and dependency model.
-- [ ] Inspect the actual Dead Space NX tree and identify its android32 integration boundary.
-- [ ] Inspect the Mass Effect Vita startup path, JNI bridge, patches, assets, and platform dependencies.
-- [ ] Verify the user-provided APK identity and native library metadata.
-- [ ] Inventory required game data and confirm the expected directory layout.
-- [ ] Pin audited upstream commits and document licensing/provenance.
+- [x] Inspect android32 port integration contract and build model.
+- [x] Inspect Dead Space NX's exact runtime gitlink and adapter structure.
+- [x] Inspect Mass Effect Vita startup and patch registration.
+- [x] Inspect Linux Mass Effect startup, assets, audio and input behavior.
+- [ ] Verify the uploaded APK bytes, package, version, ABI, ELF headers, imports/exports and GL requirements.
+- [ ] Verify the uploaded assets archive and expected directory structure.
+- [ ] Add a first-party audit note with exact source hashes and remaining unknowns.
 
-**Exit criteria:** a source-backed integration map, dependency revisions, and a documented list of unresolved runtime requirements.
+**Exit criteria:** a stable runtime baseline, verified donor metadata, a source-backed adapter design and a complete list of missing imports/services.
 
-## M1 — Minimal Switch adapter shell
+## M1 — Integrate and build the generic runtime
 
-- [ ] Create the project structure expected by the selected android32 integration.
-- [ ] Add a minimal Mass Effect-specific adapter with no proprietary game binaries.
-- [ ] Build the shell using the documented toolchain and build scripts.
-- [ ] Record exact commands, toolchain versions, and output artifacts.
+- [ ] Add android32 as the `runtime/` submodule at the selected baseline commit.
+- [ ] Add the port Makefile, wrapper build script, launcher Makefile and launcher build script.
+- [ ] Configure the target package, ABI directory and program identity.
+- [ ] Build the generic 32-bit NSP and 64-bit NRO launcher with the documented toolchain.
+- [ ] Record exact commands and toolchain versions.
 
-**Exit criteria:** reproducible build of the adapter/shell. This is not yet a game boot.
+**Exit criteria:** reproducible generic runtime/launcher build before game-specific code is loaded.
 
-## M2 — Original library loading and basic platform glue
+## M2 — Minimal Mass Effect adapter and import closure
 
-- [ ] Connect the original ARM32 game library through android32's supported loader path.
-- [ ] Implement only the Mass Effect-specific JNI/application pieces that are missing from android32.
-- [ ] Resolve required imports systematically; maintain a symbol/API inventory.
-- [ ] Capture startup logs and classify failures.
+- [ ] Define `port_setup_plan`, APK role matching, `port_load(apk)` and `port_run()`.
+- [ ] Generate `source/imports.c` from the actual donor library using android32's `gen_imports.py`.
+- [ ] Compare every unresolved symbol against android32 shims and identify only genuinely missing services.
+- [ ] Load and relocate the game library through android32 `so_util`.
+- [ ] Validate imports before running constructors.
+- [ ] Initialize the runtime's JNI core and the minimal Mass Effect class/method tables.
 
-**Exit criteria:** game library loads and reaches a known initialization milestone, with logs.
+**Exit criteria:** the exact target library maps, relocates and resolves its required imports on Switch.
 
-## M3 — EA/engine initialization and assets
+## M3 — EA/engine startup and game data
 
-- [ ] Port the exact required EA/engine startup sequence.
-- [ ] Provide the expected asset/resource paths without committing the assets.
-- [ ] Verify resource opening and first scene/menu initialization.
-- [ ] Document any game-specific compatibility patches and their evidence.
+- [ ] Implement the verified EA subsystem initialization sequence.
+- [ ] Provide the expected asset/resource directory through Mass Effect-specific JNI/IO handlers.
+- [ ] Validate constructor and `JNI_OnLoad` execution.
+- [ ] Call `NativeOnCreate` and `NativeOnSurfaceCreated` in the verified order.
+- [ ] Capture logs through the first successful frame.
 
-**Exit criteria:** stable progress through engine initialization with required resources available.
+**Exit criteria:** stable engine initialization and first frame with the supplied data.
 
-## M4 — Graphics, audio, and input
+## M4 — Graphics, audio and input
 
-- [ ] Verify required GLES/EGL functionality against the android32 backend.
-- [ ] Verify EA audio initialization and connect it to the available audio backend.
-- [ ] Map Switch controller input to the game's expected controls.
-- [ ] Verify pause/resume and lifecycle behavior.
+- [ ] Resolve the donor's actual GLES profile, symbols, shader formats and required extensions.
+- [ ] Confirm Mesa32 support on Switch for the donor's renderer; add a fallback only for observed unsupported formats.
+- [ ] Adapt AudioCore/AudioTrack to android32's audio queue and sample-rate requirements.
+- [ ] Map Switch HID to gamepad generic-motion, key and pointer callbacks.
+- [ ] Add cursor/virtual touch controls for the touch-oriented UI.
+- [ ] Verify suspend/resume and handheld/docked behavior.
 
-**Exit criteria:** usable input, rendering, and audio in a repeatable test scene/menu.
+**Exit criteria:** stable, interactive menu with rendering, input and sound.
 
-## M5 — Main menu and gameplay
+## M5 — Gameplay
 
-- [ ] Reach the main menu consistently.
-- [ ] Verify gamepad navigation and all essential UI flows.
-- [ ] Start and complete representative gameplay sections.
-- [ ] Investigate stability, save/load, performance, and memory behavior.
+- [ ] Main menu and first mission.
+- [ ] Movement, aiming, firing, weapon switching and zero-G controls.
+- [ ] Mission transitions, cut-scenes and saves.
+- [ ] Performance, stability, memory and suspend/resume.
+- [ ] Full-campaign test before describing the game as playable.
 
-**Exit criteria:** documented working gameplay scope with known limitations.
+**Exit criteria:** documented gameplay scope and known limitations.
 
-## M6 — Packaging and release preparation
+## M6 — Packaging
 
-- [ ] Add reproducible NRO build/package steps after the app integration is stable.
-- [ ] Document required user-provided game files and installation paths.
-- [ ] Add version/build metadata and troubleshooting documentation.
-- [ ] Verify that no proprietary game data is included in release artifacts or Git history.
+- [ ] Reproducible 32-bit NSP and 64-bit launcher NRO.
+- [ ] Document user-supplied APK/assets setup and expected paths.
+- [ ] Verify no proprietary binaries/data are in the repo or release.
+- [ ] Record checksums for built artifacts and a known-good source revision.
 
-**Exit criteria:** reproducible package and clear user setup instructions.
-
-## Progress policy
-
-A milestone is complete only when its exit criteria are met and the evidence is recorded in [Build status](BUILD_STATUS.md). A successful compile does not imply successful library loading, menu boot, or gameplay.
+**Exit criteria:** reproducible, game-data-free port package.
