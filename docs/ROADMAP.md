@@ -8,11 +8,13 @@ Milestones are evidence-based. A compile is not a game boot, and a game boot is 
 - [x] Inspect Dead Space NX's exact runtime gitlink and adapter structure.
 - [x] Inspect Mass Effect Vita startup and patch registration.
 - [x] Inspect Linux Mass Effect startup, assets, audio and input behavior.
-- [ ] Verify the uploaded APK bytes, package, version, ABI, ELF headers, imports/exports and GL requirements.
-- [ ] Verify the uploaded assets archive and expected directory structure.
+- [x] Inspect the uploaded APK's native library path, ARM32 ELF header, load span, imports and exports via the user's local audit report.
+- [x] Verify the external archive's package-specific root and published file count/size from the user's local audit report.
+- [ ] Confirm the native library against the reference SHA-256 and locate/validate `assets/EAMCore.ini` inside the APK using the updated audit script.
+- [ ] Verify the Android manifest package/version and audit all required asset sentinels.
 - [x] Add a first-party audit note with exact source hashes and remaining unknowns.
 
-The public-source portion is complete. The donor APK/asset verification remains open.
+The public-source portion and first local donor report are complete. The updated reference-hash, APK-contained INI, manifest and asset-sentinel checks remain open.
 
 ## M1 — Integrate and build the generic runtime
 
@@ -29,8 +31,10 @@ The public-source portion is complete. The donor APK/asset verification remains 
 
 ## M2 — Donor validation and import closure
 
-- [ ] Inspect and verify the uploaded donor library with `tools/audit_donor.py`.
-- [ ] Verify asset archive structure and the expected `assets/EAMCore.ini` / `assets/published/` paths.
+- [x] Inspect the donor library's ARM32 ELF headers, imports/exports and load span from the local audit report.
+- [x] Confirm the external archive contains the expected package-specific `published/` tree at sufficient file count/size.
+- [ ] Re-run the updated audit to compare the library SHA-256, find `EAMCore.ini` inside the APK, and verify sentinel asset sizes.
+- [ ] Verify the APK manifest's package and version.
 - [ ] Replace the empty `source/imports.c` using android32's `gen_imports.py`.
 - [ ] Compare every unresolved symbol against android32 shims and identify only genuinely missing services.
 - [ ] Load and relocate the game library through android32 `so_util`.
