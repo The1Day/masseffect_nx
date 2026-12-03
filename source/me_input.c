@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdint.h>
+#include "error.h"
 #include "jni.h"
 #include "me_input.h"
 #include "rt_pad.h"
