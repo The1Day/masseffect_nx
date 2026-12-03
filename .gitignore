@@ -1,0 +1,34 @@
+# Build output
+/build/
+/build-*/
+out/
+dist/
+*.nro
+*.nsp
+*.elf
+*.map
+*.su
+
+# Local toolchain / IDE state
+.cache/
+.idea/
+.vscode/
+compile_commands.json
+CMakeUserPresets.json
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.orig
+.DS_Store
+Thumbs.db
+
+# Locally supplied proprietary game files (never commit these)
+/local_game_files/
+/game_data/
+/assets/published/
+/*.apk
+/*.aab
+/*.obb
+/libMassEffect.so
