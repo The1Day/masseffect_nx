@@ -18,9 +18,16 @@
 #include "so_util.h"
 
 void me_compat_init(void);
+void me_extract_eamcore(RtSetupCtx *ctx);
+void me_extract_published(RtSetupCtx *ctx);
 
 static const char *const k_game_libs[] = {
     "libMassEffect.so",
+};
+
+static const RtSetupStep k_setup_steps[] = {
+    {"Mass Effect core data", RT_STEP_WITH_ZIP, 700, 740, me_extract_eamcore},
+    {"Mass Effect published data", RT_STEP_AFTER_ZIP, 740, 1000, me_extract_published},
 };
 
 static so_module g_game;
@@ -34,10 +41,12 @@ const RtSetupPlan port_setup_plan = {
     .apk_requirement =
         "This port requires the Mass Effect: Infiltrator Gamepad APK "
         "(com.ea.games.meinfiltrator_gamepad, ARM32 armeabi).",
-    .libs_p0 = 650,
-    .libs_p1 = 850,
-    .classes_p0 = 850,
-    .classes_p1 = 950,
+    .libs_p0 = 500,
+    .libs_p1 = 650,
+    .classes_p0 = 650,
+    .classes_p1 = 700,
+    .steps = k_setup_steps,
+    .nsteps = sizeof(k_setup_steps) / sizeof(k_setup_steps[0]),
 };
 
 int port_load(const char *apk) {
@@ -127,6 +136,7 @@ void port_run(void) {
 
 const char *port_apk_help(void) {
     return "Place your own Mass Effect: Infiltrator Gamepad APK in "
-           "/switch/masseffect_nx/. The required game data must be installed "
-           "separately; see docs/ARCHITECTURE.md.";
+           "/switch/masseffect_nx/. Also copy the user-supplied assets.zip "
+           "containing Android/data/com.ea.games.meinfiltrator_gamepad/published/ "
+           "into the same folder. The port extracts it into assets/published/.";
 }
