@@ -597,7 +597,7 @@ static jvalue me_util_get_total_memory(JObj *self, const jvalue *args,
     (void)self; (void)args; (void)method;
     static unsigned announced;
     if (!announced++)
-        debugPrintf("[me/jni] Util.getTotalMemory -> 256 MB\\n");
+        debugPrintf("[me/jni] Util.getTotalMemory -> 256 MB\n");
     return jv_j(256);
 }
 
@@ -608,7 +608,7 @@ static jvalue me_util_get_content_path(JObj *self, const jvalue *args,
     snprintf(path, sizeof(path), "%s/assets", me_engine_path(dcr_game_root()));
     static unsigned announced;
     if (!announced++)
-        debugPrintf("[me/jni] Util.getContentPath -> %s\\n", path);
+        debugPrintf("[me/jni] Util.getContentPath -> %s\n", path);
     return jv_l(me_cached_jni_string(&g_me_util_content_path, path));
 }
 
@@ -617,7 +617,7 @@ static jvalue me_util_get_package(JObj *self, const jvalue *args,
     (void)self; (void)args; (void)method;
     static unsigned announced;
     if (!announced++)
-        debugPrintf("[me/jni] Util.getPackage -> %s\\n", DCR_PKG_NAME);
+        debugPrintf("[me/jni] Util.getPackage -> %s\n", DCR_PKG_NAME);
     return jv_l(me_cached_jni_string(&g_me_util_package, DCR_PKG_NAME));
 }
 
