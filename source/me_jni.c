@@ -6,6 +6,8 @@
  * required by later EA/game startup stages will be added after the first
  * JNI_OnLoad trace identifies the actual calls the engine makes.
  */
+#include <stddef.h>
+
 #include "jni.h"
 
 const JMethodDef jni_method_defs[] = {
