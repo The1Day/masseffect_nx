@@ -4,7 +4,7 @@ A homebrew porting project targeting **Mass Effect: Infiltrator (Android, Gamepa
 
 The project uses the **android32** runtime for Horizon OS. This repository owns the Mass Effect-specific adapter: game bootstrap, JNI/application glue, assets, input translation, audio adaptation, and compatibility patches.
 
-> **Status: source audit in progress. No successful Switch build or game boot is claimed.**
+> **Status: source audit and adapter scaffold. No successful Switch build or game boot is claimed.**
 
 ## Target architecture
 
@@ -26,7 +26,7 @@ Nintendo Switch / Horizon OS
 
 The reusable integration contract is the one used by Dead Space NX:
 - shared runtime owns the common Horizon/ARM32 environment, Bionic compatibility, JNI core, library loading, EGL/GLES and platform services;
-- the game port provides `port_config.h`, `port_setup_plan`, `port_load(apk)`, `port_run()`, game-specific JNI tables and game-specific platform callbacks;
+- the game port provides `port_config.h`, `port_setup_plan`, `port_load(apk)`, `port_run()`, game-specific JNI tables and callbacks;
 - the Android game library is loaded through the runtime's `so_util` path and generated import table.
 
 We will not create a second ARM loader, Bionic implementation, general JNI runtime, or EGL backend unless source-level evidence proves the selected runtime lacks a required feature.
@@ -35,14 +35,14 @@ We will not create a second ARM loader, Bionic implementation, general JNI runti
 
 The runtime's 32-bit payload is built as an **NSP**. A separate 64-bit **NRO launcher** carries/installs that payload for the Switch forwarder workflow. A 32-bit payload cannot be launched as a normal NRO by the 64-bit hbloader.
 
-See [Architecture](docs/ARCHITECTURE.md), [Source audit](docs/SOURCE_AUDIT.md), [Boot sequence](docs/BOOT_SEQUENCE.md), [Reference projects](docs/REFERENCE_PROJECTS.md), and [Roadmap](docs/ROADMAP.md).
+The repository now has the pinned runtime submodule, build wrappers, target config, a deliberately non-functional adapter shell, and an empty import-table placeholder. The shell can be used for integration work, but it does not load the game library. The import table must be generated from the exact donor ELF before game loading is implemented.
 
 ## Current findings
 
-- `deadspace_nx` pins `android32` at commit `50b352cfcf5979026789c25c85d058f55acb2b62`; use this as the reproducible initial baseline.
-- `android32` current upstream `main` is newer, at `4b5e470a494c529ae77cd490c88a91bfe28828f3`. Upgrade only after the baseline port contract is established.
-- Mass Effect is not an Android NativeActivity game. The target library is driven by JNI exports and an explicit frame loop.
-- The Mass Effect Gamepad build expects its own EA startup sequence, game data, input bridge and AudioCore setup. These are not the Dead Space equivalents.
+- `runtime/` is pinned to android32 commit `50b352cfcf5979026789c25c85d058f55acb2b62`, matching the runtime gitlink in Dead Space NX.
+- Current android32 upstream `main` is newer, at `4b5e470a494c529ae77cd490c88a91bfe28828f3`. Upgrade only after the baseline port contract is established.
+- Mass Effect is not an Android NativeActivity: the port owns the frame loop and calls JNI exports such as `NativeOnCreate`, `NativeOnSurfaceCreated` and `NativeOnDrawFrame`.
+- The Vita and Linux Mass Effect references differ on AudioCore initialization timing. The discrepancy and the initial Switch hypothesis are documented in [Boot sequence](docs/BOOT_SEQUENCE.md).
 - The expected game data is external to this repository. No APK, shared library or proprietary assets are committed.
 
 ## Repository layout
@@ -53,12 +53,17 @@ See [Architecture](docs/ARCHITECTURE.md), [Source audit](docs/SOURCE_AUDIT.md), 
 │   ├── ARCHITECTURE.md
 │   ├── BOOT_SEQUENCE.md
 │   ├── BUILD_STATUS.md
+│   ├── LICENSING.md
 │   ├── REFERENCE_PROJECTS.md
 │   ├── ROADMAP.md
 │   └── SOURCE_AUDIT.md
+├── launcher/               # 64-bit NRO launcher
+├── runtime/                # pinned android32 git submodule
 ├── source/                 # Mass Effect-specific adapter
-├── third_party/            # audited external dependencies
-└── launcher/               # 64-bit NRO launcher (planned)
+├── third_party/
+├── tools/                  # donor import-generation notes/config
+├── Makefile                # 32-bit NSP payload
+└── build.sh
 ```
 
 ## Project principles
