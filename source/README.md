@@ -4,10 +4,13 @@ The android32 port entry points currently live in `me_main.c`.
 
 Current scaffold:
 - `port_setup_plan` extracts `libMassEffect.so` from the target APK;
-- `port_load(apk)` delegates common APK/library setup to android32;
+- `port_load(apk)` delegates generic APK/setup work to android32;
 - `port_run()` deliberately stops with a diagnostic because game loading is not implemented;
+- `dcr_config.c` supplies the required runtime configuration table;
 - `port_config.h` identifies the documented Gamepad package and ARM library path;
 - `imports.c` is an empty placeholder and must be replaced by the generated import table from the exact donor.
+
+The generic 32-bit NSP shell has compiled and linked in GitHub Actions. That confirms the runtime and adapter scaffolding compile together; it does not load the original Mass Effect library.
 
 Planned responsibilities:
 - Mass Effect-specific JNI class/method/field tables using the runtime's generic JNI core;
