@@ -28,6 +28,14 @@ typedef struct MeAssetFile {
 
 static so_module *g_me_game_module;
 
+/* EA's path parser expects ordinary Android/POSIX absolute paths.
+ * Keep Horizon's "sdmc:" device prefix inside filesystem calls only; the
+ * android32 path translator restores it when EA later opens/creates a path.
+ */
+static const char *me_engine_path(const char *path) {
+    return path && !strncmp(path, "sdmc:", 5) ? path + 5 : path;
+}
+
 void me_jni_bind_game_module(so_module *module) {
     g_me_game_module = module;
 }
@@ -366,7 +374,7 @@ static JObj *me_storage_writable_dir(void) {
                     "falling back to game root\n");
     }
 
-    JObj *candidate = jni_str(path);
+    JObj *candidate = jni_str(me_engine_path(path));
     if (!candidate)
         return NULL;
 
@@ -516,7 +524,7 @@ static JObj *me_app_data_directory(void) {
     if (cached)
         return jni_retain(cached);
 
-    JObj *candidate = jni_str(dcr_game_root());
+    JObj *candidate = jni_str(me_engine_path(dcr_game_root()));
     if (!candidate)
         return NULL;
     JObj *expected = NULL;
