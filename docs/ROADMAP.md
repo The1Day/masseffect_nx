@@ -12,7 +12,7 @@ Milestones are evidence-based. A compile is not a game boot, and a game boot is 
 - [ ] Verify the uploaded assets archive and expected directory structure.
 - [x] Add a first-party audit note with exact source hashes and remaining unknowns.
 
-**Exit criteria:** a stable runtime baseline, verified donor metadata, a source-backed adapter design and a complete list of missing imports/services.
+The public-source portion is complete. The donor APK/asset verification remains open.
 
 ## M1 — Integrate and build the generic runtime
 
@@ -20,15 +20,17 @@ Milestones are evidence-based. A compile is not a game boot, and a game boot is 
 - [x] Add the port Makefile, wrapper build script, launcher Makefile and launcher build script.
 - [x] Add the target package/ABI configuration scaffold.
 - [x] Add `port_setup_plan`, `port_load()` and `port_run()` stubs.
-- [ ] Generate a real import table from the donor library.
-- [ ] Build the generic 32-bit NSP and 64-bit NRO launcher with the documented toolchain.
-- [ ] Record exact commands and toolchain versions.
+- [x] Add the required runtime config hook.
+- [x] Build and link the generic 32-bit NSP in GitHub Actions.
+- [ ] Add/provide a launcher icon and build the separate 64-bit NRO launcher.
+- [ ] Record and verify a full local toolchain build.
 
-**Exit criteria:** reproducible generic runtime/launcher build before game-specific code is loaded.
+**Exit criteria:** reproducible generic runtime/launcher build before game-specific code is loaded. The NSP half is now verified; launcher NRO remains.
 
-## M2 — Minimal Mass Effect adapter and import closure
+## M2 — Donor validation and import closure
 
-- [ ] Inspect and verify the uploaded donor library.
+- [ ] Inspect and verify the uploaded donor library with `tools/audit_donor.py`.
+- [ ] Verify asset archive structure and the expected `assets/EAMCore.ini` / `assets/published/` paths.
 - [ ] Replace the empty `source/imports.c` using android32's `gen_imports.py`.
 - [ ] Compare every unresolved symbol against android32 shims and identify only genuinely missing services.
 - [ ] Load and relocate the game library through android32 `so_util`.
