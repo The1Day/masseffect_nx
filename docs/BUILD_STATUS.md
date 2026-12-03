@@ -2,7 +2,7 @@
 
 ## Current state
 
-**M0: public source audit complete; local donor metadata/ELF audit received, with reference-hash and APK asset checks pending. M1: generic 32-bit NSP build successful in GitHub Actions.** The runtime submodule, build scripts, port configuration and minimal adapter/config scaffold are in place.
+**M0: public source audit and external resource checks complete; native binary critical-region fingerprint pending. M1: generic 32-bit NSP build previously succeeded; latest build is in progress.** The runtime submodule, build scripts, port configuration and minimal adapter/config scaffold are in place.
 
 The user ran `tools/audit_donor.py` locally and supplied its output. The APK contains the expected ARM32 `lib/armeabi/libMassEffect.so`; the external archive contains 1,180 `published/` files. The updated audit tool now checks the reference SHA-256 of the native library, searches the APK itself for `EAMCore.ini`, and verifies two sentinel asset sizes. The game files remain local and are not committed.
 
@@ -27,9 +27,10 @@ The user ran `tools/audit_donor.py` locally and supplied its output. The APK con
 | Import table | Placeholder only | `source/imports.c` has zero imports; regenerate from exact donor with pinned `gen_imports.py` |
 | Local donor ELF audit | Done (report) | ARM32 ELF, 395 undefined symbols, 750 exports; see `docs/SOURCE_AUDIT.md` |
 | APK package/version manifest | Pending | `aapt` / `apkanalyzer` were unavailable |
-| Native library reference SHA-256 | Pending | Updated audit now calculates it; rerun required |
-| `EAMCore.ini` inside APK | Pending | Updated audit now searches APK entries; rerun required |
-| External assets archive layout | Partial | 1,180 `published/` entries; exact sentinels to be rechecked |
+| Native library whole-file SHA-256 | Different from listed hash | Size matches; the reference supports unknown hashes when the 43-region fingerprint matches |
+| Native library critical-region SHA-256 | Pending | Updated audit computes the 43 ordered regions; local rerun required |
+| `EAMCore.ini` inside APK | Passed | Exact reference size and SHA-256 |
+| External assets archive layout | Passed at structural/sentinel level | 1,180 files; both reference sentinel sizes match |
 | Original game library load | Not implemented | — |
 | Main menu boot | Not run | — |
 | Switch hardware test | Not run | — |
@@ -80,3 +81,12 @@ The user ran `tools/audit_donor.py` locally and supplied its output. The APK con
 - External ZIP contains 1,184 files, including 1,180 entries under the package-specific `Android/data/com.ea.games.meinfiltrator_gamepad/published/` tree.
 - Updated donor-audit tool adds the upstream reference SHA-256 comparison for the library, searches APK entries for `EAMCore.ini`, and checks the sizes of two required published files.
 - **Still not complete:** generated import closure, APK manifest verification, native load/relocation, JNI/EA startup, first frame, input/audio, and Switch hardware testing.
+
+
+### 2026-12-03 — second donor report and critical-region audit update
+
+- `assets/EAMCore.ini` found inside the APK: 3,119 bytes and exact reference SHA-256.
+- External `published/`: 1,180 files, 553,649,300 uncompressed bytes; both reference sentinel files match expected sizes.
+- `libMassEffect.so` has expected size but a different whole-file SHA-256 from the single reference build.
+- The reference validator includes a 43-region SHA-256 fallback for alternate binaries of the expected size/ELF identity. The audit utility now implements that exact ordered-region digest.
+- CI run [47053064291](https://github.com/The1Day/masseffect_nx/actions/runs/47053064291): audit utility validation passed; NSP compilation was still running at the time of this update.
