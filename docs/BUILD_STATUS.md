@@ -12,21 +12,22 @@ Updated: 2026-12-03
 
 | Item | Value |
 |---|---|
-| Main commit | `5e723fff96b85f1dd407ae212e9dbba6737c2131` |
-| Workflow | [GitHub Actions #64](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697) |
+| Main commit | `f053e1497e32ff1ec96f1180a08cf4fead458284` |
+| Workflow | [GitHub Actions #76](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852) |
 | Conclusion | Success |
-| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47083264697/artifacts) |
-| Artifact ID | `15706907852` |
-| Artifact size | 6,492,549 bytes |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852/artifacts) |
+| Artifact ID | `15708361756` |
+| Artifact size | 6,495,386 bytes |
 | Payload | `masseffect_nx.nsp` — 32-bit |
 | Launcher | `launcher/masseffect_nx.nro` — 64-bit |
 
-CI #64 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload.
+CI #76 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload. It includes the guarded orientation handshake and defers Switch HID input until the donor's orientation wait flag has been acknowledged.
 
 Relevant preceding successful builds:
-- [#63](https://github.com/The1Day/masseffect_nx/actions/runs/47083083816) — GLES2 cursor state restoration, NSP + NRO.
-- [#62](https://github.com/The1Day/masseffect_nx/actions/runs/47082746485) — GLES2 cursor overlay and 640×480 viewport, NSP + NRO.
-- [#61](https://github.com/The1Day/masseffect_nx/actions/runs/47082399255) — Nintendo Gamepad layout / pointer path, NSP + NRO.
+- [#75](https://github.com/The1Day/masseffect_nx/actions/runs/47086017392) — absolute external Android published-path normalization, NSP + NRO.
+- [#73](https://github.com/The1Day/masseffect_nx/actions/runs/47085745306) — writable EAMIO storage selection and actual write-probe logic, NSP + NRO.
+- [#70](https://github.com/The1Day/masseffect_nx/actions/runs/47085160379) — guarded orientation handshake and AudioCore shutdown, NSP + NRO.
+- [#67](https://github.com/The1Day/masseffect_nx/actions/runs/47084348167) — GLES2 depth-buffer config aligned to the donor's 16-bit request, NSP + NRO.
 
 ## Implemented and build-verified
 
@@ -35,13 +36,13 @@ Relevant preceding successful builds:
 | Shared runtime | android32 submodule at `50b352cfcf5979026789c25c85d058f55acb2b62` | Submodule checkout and cross-build pass |
 | Donor load path | `so_load`, relocation, import resolution, finalize, constructors, JNI_OnLoad | Compiles; not executed on Switch |
 | Imports | 218/218 non-GL imports bound; 177 GL imports delegated to GL layer | CI `gen_imports.py --check` passes |
-| JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO | Compiles; native calls not device-tested |
-| External data | APK EAMCore extraction and external published ZIP extraction | Setup code compiles; extraction not device-tested |
+| JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO; shared writable EAMIO path selected by a real write probe | Compiles; native calls not device-tested |
+| External data | APK EAMCore extraction, external published ZIP extraction, relative/absolute Android path normalization | Setup code compiles; extraction not device-tested |
 | Asset JNI | InputStream, AssetManager, AssetFileDescriptor operations | Compiles; game resource access not device-tested |
 | Audio | AudioTrack JNI, PCM16 ring, 44.1 → 48 kHz resampling, audout pump, AudioCore init | Compiles; no Switch playback test |
 | Graphics | EGL window surface and GLES2 context; frame present; GLES2 cursor overlay | Compiles; no Switch frame/screenshot test |
 | Input | Switch keys, Gamepad generic-motion, d-pad touchscreen cursor, focus reset | Compiles; no physical input test |
-| Frame lifecycle | NativeOnCreate, NativeOnSurfaceCreated, NativeOnDrawFrame applet loop | Compiles; no game loop test |
+| Frame lifecycle | NativeOnCreate, NativeOnSurfaceCreated, NativeOnDrawFrame applet loop, guarded orientation acknowledgement and pre-input gating | Compiles; no game loop test |
 
 ## Donor and asset audit evidence
 
@@ -68,6 +69,7 @@ The local report does not prove a full manifest/version match, successful import
 5. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions.
 6. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
 7. **Gameplay:** verify menu, first mission, transitions, saving and pause/resume.
+8. **Orientation / storage:** confirm the donor's orientation flag is in the validated writable segment, is acknowledged after present, and the selected EAMIO writable root supports actual save/module-data creation.
 
 ## Runtime test procedure
 

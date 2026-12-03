@@ -42,6 +42,8 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Implement EASP, EAThread, EAIO and EAMIO startup calls.
 - [x] Extract APK EAMCore.ini and the external published tree.
 - [x] Implement game-specific InputStream/AssetManager/AssetFileDescriptor JNI operations.
+- [x] Normalize relative and absolute Android external-storage asset paths to the staged published tree.
+- [x] Provide one EAMIO writable root for all three storage getters, chosen by a write-probe.
 - [x] Implement AudioCore startup before NativeOnCreate.
 - [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
 - [ ] Confirm EA startup and resource loading on Switch.
@@ -59,12 +61,15 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Map Switch sticks to the donor-specific generic-motion export.
 - [x] Add d-pad menu navigation and touchscreen pointer down/up.
 - [x] Add focus lost/gained input reset and audio pause.
+- [x] Add the guarded donor orientation-completion handshake after present.
+- [x] Gate HID callbacks until the orientation wait flag is acknowledged.
+- [x] Release AudioCore and stop/close audout on frame-loop exit.
 - [ ] Verify visible cursor, menu taps and GLES2 rendering on device.
 - [ ] Verify audible sound and audio lifecycle on device.
 - [ ] Verify all buttons/sticks and menu/gameplay transitions on device.
 - [ ] Verify suspend/resume and handheld/docked behavior.
 
-**State:** adapters compile/link. No physical controller, rendering or audio test has been completed.
+**State:** adapters compile/link. Orientation handshake, writable storage selection and clean audio shutdown are implemented; no physical controller, rendering or audio test has been completed.
 
 ## M5 — First playable slice
 
