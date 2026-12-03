@@ -14,7 +14,7 @@ Milestones are evidence-based. A compile is not a game boot, and a game boot is 
 - [ ] Verify the Android manifest package/version and audit all required asset sentinels.
 - [x] Add a first-party audit note with exact source hashes and remaining unknowns.
 
-The public-source portion and first local donor report are complete. The updated reference-hash, APK-contained INI, manifest and asset-sentinel checks remain open.
+The public-source portion, donor ELF review, critical fingerprint, APK-contained INI and external resource sentinels are complete. The Android manifest package/version check remains open.
 
 ## M1 — Integrate and build the generic runtime
 
@@ -35,7 +35,7 @@ The public-source portion and first local donor report are complete. The updated
 - [x] Confirm the external archive contains the expected package-specific `published/` tree at sufficient file count/size.
 - [x] Find and validate `EAMCore.ini` inside APK against the reference size/hash.
 - [x] Verify `published/` tree thresholds and two sentinel files.
-- [ ] Re-run updated audit to compare the 43-region critical fingerprint of the native library.
+- [x] Compare the native library's 43-region critical fingerprint; it matches the reference exactly.
 - [ ] Verify the APK manifest's package and version.
 - [ ] Replace the empty `source/imports.c` using android32's `gen_imports.py`.
 - [ ] Compare every unresolved symbol against android32 shims and identify only genuinely missing services.
