@@ -8,6 +8,7 @@
  */
 #include <stdint.h>
 #include <stdio.h>
+#include <switch.h>
 
 #include "dcr_setup.h"
 #include "error.h"
