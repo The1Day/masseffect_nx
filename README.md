@@ -4,7 +4,7 @@ Independent homebrew porting project targeting **Mass Effect: Infiltrator, Andro
 
 The port reuses the shared **android32** runtime for Horizon OS. This repository contains the game-specific loader adapter, JNI/EA startup, external asset handling, AudioTrack bridge, GLES2 renderer, Switch controller input and frame loop.
 
-> **Current status:** the 32-bit NSP and 64-bit launcher NRO both build successfully in CI. The game-specific startup and platform adapters are implemented and compile, but a first boot on physical Switch hardware has **not** yet been verified. Do not interpret a successful build as proof that the game reaches its menu or is playable.
+> **Current status:** the 32-bit NSP and 64-bit launcher NRO build successfully in CI. The first physical-Switch run has confirmed ARM module loading, JNI/EA initialization, surface setup and entry into the frame loop. The latest trace ends after the EAMTPlatform device-profile output; a rendered menu, gameplay and save/load are **not yet verified**. A successful build is not proof that the game is playable.
 
 ## Architecture
 
@@ -35,13 +35,11 @@ The runtime submodule is pinned to android32 commit `50b352cfcf5979026789c25c85d
 
 ## Latest build
 
-<badge></badge>
-
-- **Commit:** `f053e1497e32ff1ec96f1180a08cf4fead458284`
-- **CI:** [Run #76 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852)
-- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852/artifacts)
-- **Artifact ID:** `15708361756`
-- **Artifact size:** 6,495,386 bytes
+- **Commit:** `0a05979a78e1d52fcc5006bda545001140f63b1c`
+- **CI:** [Run #92 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47218807663)
+- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47218807663/artifacts)
+- **Artifact ID:** `15781195508`
+- **Artifact size:** 6,504,007 bytes
 - **Artifact contents:** 32-bit `masseffect_nx.nsp` and 64-bit launcher `masseffect_nx.nro`
 
 The workflow validates the donor audit utility and generated import coverage, builds the libnx32 and Mesa32 dependencies, compiles/links the 32-bit payload, builds the 64-bit launcher and uploads the outputs.
@@ -88,12 +86,11 @@ The supplied audit also found the expected external archive layout (1,180 publis
 
 ## Known verification gaps
 
-1. Load and relocate the donor on an actual Switch process.
-2. Confirm JNI_OnLoad, EA subsystem startup and NativeOnCreate return without an exception or fault.
-3. Confirm the EGL context, game surface and first non-black frame.
-4. Confirm the external published data is read correctly by the game's own resource loader.
-5. Confirm AudioCore playback and real controller input.
-6. Test menu flow, first mission, saves, pause/resume and longer sessions.
+1. Diagnose why the latest hardware trace stops after the EAMTPlatform device-profile output; the supplied log contains no exception or native backtrace.
+2. Confirm the first non-black rendered game frame and main menu.
+3. Confirm the external published data is read correctly by the game's own resource loader.
+4. Confirm AudioCore playback and real controller input.
+5. Test menu flow, first mission, saves, pause/resume and longer sessions.
 
 The next useful test is a run on the Switch with the user's APK and ZIP in the folder above, followed by inspection of `/switch/masseffect_nx/debug.log`. Until that exists, the port should be described as **buildable with game-specific bring-up implemented**, not as booting or playable.
 
