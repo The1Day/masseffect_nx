@@ -4,6 +4,7 @@
 #include "error.h"
 #include "gl_layer.h"
 #include "me_renderer.h"
+#include "me_cursor.h"
 #include "rt_window.h"
 #include "util.h"
 
@@ -65,6 +66,7 @@ void me_renderer_init(void) {
     if (!g_swap)
         g_swap = eglSwapBuffers;
 
+    me_cursor_init();
     debugPrintf("[me/gl] EGL %d.%d, GLES2 context=%p surface=%p\n",
                 major, minor, (void *)g_context, (void *)g_surface);
 }
@@ -77,9 +79,14 @@ void me_renderer_swap(void) {
         fatal_error("[me/gl] eglSwapBuffers failed (0x%x)", eglGetError());
 }
 
+void me_renderer_draw_cursor(float x, float y) {
+    me_cursor_draw(x, y);
+}
+
 void me_renderer_close(void) {
     if (g_display == EGL_NO_DISPLAY)
         return;
+    me_cursor_close();
     eglMakeCurrent(g_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     if (g_context != EGL_NO_CONTEXT)
         eglDestroyContext(g_display, g_context);

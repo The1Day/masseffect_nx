@@ -173,6 +173,9 @@ void port_run(void) {
         }
         me_input_poll();
         native_on_draw_frame();
+        float cursor_x = 0.0f, cursor_y = 0.0f;
+        if (me_input_cursor_position(&cursor_x, &cursor_y))
+            me_renderer_draw_cursor(cursor_x, cursor_y);
         me_renderer_swap();
     }
     debugPrintf("[me] frame loop ended (%u EGL frame(s))\n",
