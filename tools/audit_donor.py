@@ -20,6 +20,9 @@ from pathlib import Path
 EXPECTED_PACKAGE = "com.ea.games.meinfiltrator_gamepad"
 EXPECTED_SO = "lib/armeabi/libMassEffect.so"
 REFERENCE_SHA1 = "ea58b733d3d267ab639431b50539542faa43f0d0"
+REFERENCE_SO_SHA256 = "deb5d808c398e327edaebc765ac1abf9feaf3ecf1bc7252de02bb9146c4fb62a"
+REFERENCE_EAMCORE_SIZE = 3119
+REFERENCE_EAMCORE_SHA256 = "d5b49184291c9a56928481380e19e8ead7f2df7b031201ffad52d8f374e05335"
 
 
 def c_string(data: bytes, offset: int) -> str:
@@ -202,6 +205,17 @@ def inspect_apk(apk: Path) -> None:
 
     with zipfile.ZipFile(apk) as archive:
         names = set(archive.namelist())
+        ini_paths = sorted(n for n in names if Path(n).name.lower() == "eamcore.ini")
+        print("EAMCore.ini entries in APK:", ini_paths or "none")
+        for ini_path in ini_paths:
+            ini_data = archive.read(ini_path)
+            ini_sha256 = hashlib.sha256(ini_data).hexdigest()
+            print(
+                f"  {ini_path}: size={len(ini_data)}, SHA256={ini_sha256}, "
+                f"reference size match={len(ini_data) == REFERENCE_EAMCORE_SIZE}, "
+                f"reference SHA256 match={ini_sha256.lower() == REFERENCE_EAMCORE_SHA256}"
+            )
+
         so_path = EXPECTED_SO if EXPECTED_SO in names else None
         if so_path is None:
             candidates = sorted(n for n in names if n.endswith("/libMassEffect.so") or n == "libMassEffect.so")
@@ -213,6 +227,10 @@ def inspect_apk(apk: Path) -> None:
         print("Library:", so_path)
         print("Library size:", info.file_size)
         print("Library SHA1:", hashlib.sha1(so_data).hexdigest())
+        so_sha256 = hashlib.sha256(so_data).hexdigest()
+        print("Library SHA256:", so_sha256)
+        print("Reference library SHA256:", REFERENCE_SO_SHA256)
+        print("Reference library SHA256 match:", so_sha256.lower() == REFERENCE_SO_SHA256)
 
     try:
         elf = parse_elf32(so_data)
@@ -255,6 +273,29 @@ def inspect_assets(path: Path) -> None:
         published = [n for n in names if "/published/" in ("/" + n.lower()) or n.lower().startswith("published/")]
         print("EAMCore.ini candidates:", ini or "none")
         print("published/ files:", len(published))
+        published_bytes = sum(
+            info.file_size for info in files
+            if "/published/" in ("/" + info.filename.replace("\\", "/").lower())
+            or info.filename.replace("\\", "/").lower().startswith("published/")
+        )
+        print("published/ uncompressed bytes:", published_bytes)
+        print("Reference published minimum: 1000 files / 254000000 bytes")
+        print("Published minimum satisfied:", len(published) >= 1000 and published_bytes >= 254000000)
+        print("Reference asset files:")
+        for rel, expected_size in (
+            ("data/level_index.prefabs.sb", 6101),
+            ("data/weapons.prefabs.sb", 28029),
+        ):
+            matches = [
+                info for info in files
+                if info.filename.replace("\\", "/").lower().endswith("/published/" + rel)
+                or info.filename.replace("\\", "/").lower() == "published/" + rel
+            ]
+            if matches:
+                for info in matches:
+                    print(f"  {info.filename}: size={info.file_size}, expected={expected_size}, match={info.file_size == expected_size}")
+            else:
+                print(f"  {rel}: NOT FOUND")
         print("First 40 entries:")
         for name in names[:40]:
             print("  ", name)
