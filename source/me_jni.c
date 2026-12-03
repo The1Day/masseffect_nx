@@ -112,9 +112,9 @@ static MeAssetFile *me_asset_open(const char *name) {
     if (me_asset_path(name, path, sizeof(path))) {
         fd = open(path, O_RDONLY);
         if (fd < 0)
-            debugPrintf("[me/assets] open failed: %s\\n", path);
+            debugPrintf("[me/assets] open failed: %s\n", path);
     } else {
-        debugPrintf("[me/assets] invalid asset name: %s\\n", name ? name : "(null)");
+        debugPrintf("[me/assets] invalid asset name: %s\n", name ? name : "(null)");
     }
 
     /* The donor's JNI layer cannot surface a normal Android IOException.
@@ -144,7 +144,8 @@ static jvalue me_main_activity_get_assets(JObj *self, const jvalue *args,
 static jvalue me_activity_finish(JObj *self, const jvalue *args,
                                  const JMethod *method) {
     (void)self; (void)args; (void)method;
-    debugPrintf("[me/jni] MainActivity.finish ignored during early bring-up\n");
+    debugPrintf("[me/jni] MainActivity.finish: requesting application exit\n");
+    rt_request_exit();
     return jv_none();
 }
 
