@@ -4,6 +4,8 @@
  * Keep this deliberately small until game-specific controls and diagnostics
  * are implemented. The runtime reads its own options from this table.
  */
+#include <stddef.h>
+
 #include "rt_cfg.h"
 
 static const CfgOpt k_options[] = {
