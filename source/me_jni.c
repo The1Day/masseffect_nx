@@ -443,6 +443,20 @@ static jvalue me_platform_false(JObj *self, const jvalue *args,
     return jv_z(0);
 }
 
+/* The donor constructs this delegate even though Switch has no physical
+ * accelerometer. Motion gestures are synthesized by the controller adapter. */
+static jvalue me_accelerometer_set_enabled(JObj *self, const jvalue *args,
+                                            const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_none();
+}
+
+static jvalue me_accelerometer_set_frequency(JObj *self, const jvalue *args,
+                                              const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_none();
+}
+
 static jvalue me_platform_zero(JObj *self, const jvalue *args,
                                 const JMethod *method) {
     (void)self; (void)args; (void)method;
@@ -595,6 +609,26 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
 
     const char *root = dcr_game_root();
     const size_t root_len = strlen(root);
+
+    /* The Gamepad donor's CreateDefaultFont() hard-codes Android's
+     * /system/fonts/DroidSans.ttf (and probes other /system/fonts names).
+     * Switch has no Android system-font directory: without this redirect
+     * FT_New_Face fails, then the donor calls FT_Set_Char_Size on the
+     * invalid face and crashes in FT_Request_Size.
+     *
+     * Use the game's own shipped font as the fallback. It is already part of
+     * assets/published/ and is also used by the title's UI font catalogue.
+     */
+    if (strstr(real, "/system/fonts/")) {
+        int n = snprintf(out, cap,
+                         "%s/assets/published/fonts/EurostileLTStd.ttf", root);
+        if (n > 0 && (size_t)n < cap) {
+            debugPrintf("[me/path] Android system font %s -> %s\\n", real, out);
+            return out;
+        }
+        return real;
+    }
+
     const char *scheme = strstr(real, "appbundle:/");
     if (scheme) {
         char asset[512];
@@ -754,6 +788,14 @@ const JMethodDef jni_method_defs[] = {
     { "com/ea/blast/DisplayAndroidDelegate", "GetDpiX", "()F", me_display_dpi },
     { "com/ea/blast/DisplayAndroidDelegate", "GetDpiY", "()F", me_display_dpi },
     { "com/ea/blast/DisplayAndroidDelegate", "SetStdOrientation", "(I)V", me_platform_noop },
+    { "com/ea/blast/DisplayAndroidDelegate", "GetStdOrientation", "()I", me_platform_zero },
+    { "com/ea/blast/DisplayAndroidDelegate", "GetDisplayOrientationLock", "()I", me_platform_zero },
+
+    { "com/ea/blast/AccelerometerAndroidDelegate", "<init>", "()V", me_platform_noop },
+    { "com/ea/blast/AccelerometerAndroidDelegate", "SetUpdateFrequency", "(I)V", me_accelerometer_set_frequency },
+    { "com/ea/blast/AccelerometerAndroidDelegate", "SetEnabled", "(Z)V", me_accelerometer_set_enabled },
+
+    { "com/ea/blast/TouchSurfaceAndroid", "IsTouchScreenMultiTouch", "()Z", me_platform_false },
 
     { "com/ea/blast/DeviceOrientationHandlerAndroidDelegate", "<init>", "()V", me_platform_noop },
     { "com/ea/blast/DeviceOrientationHandlerAndroidDelegate", "OnLifeCycleFocusGained", "()V", me_platform_noop },
@@ -768,6 +810,7 @@ const JMethodDef jni_method_defs[] = {
 
     { "com/ea/blast/PhysicalKeyboardAndroidDelegate", "<init>", "()V", me_platform_noop },
     { "com/ea/blast/PhysicalKeyboardAndroidDelegate", "IsPhysicalKeyboardVisible", "()Z", me_platform_false },
+    { "com/ea/blast/PhysicalKeyboardAndroidDelegate", "IsNavigationVisible", "()Z", me_platform_false },
     { "com/ea/blast/VirtualKeyboardAndroidDelegate", "OnPhysicalKeyboardVisibilityChanged", "(Z)V", me_platform_noop },
 
     { "com/ea/games/Util", "isContentReady", "()Z", me_content_ready },
