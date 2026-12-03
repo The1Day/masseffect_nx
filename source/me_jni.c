@@ -1,16 +1,341 @@
 /*
- * me_jni.c -- initial handler registry for the generic android32 JNI core.
+ * me_jni.c -- Mass Effect's Java-side compatibility objects.
  *
- * JNI_OnLoad installs the donor library's native registrations through the
- * runtime's RegisterNatives implementation. Java-side methods and fields
- * required by later EA/game startup stages will be added after the first
- * JNI_OnLoad trace identifies the actual calls the engine makes.
+ * android32 supplies the VM, JNI dispatch and ARM32 ABI. This file only
+ * implements the Android/EA classes actually needed by this donor.
  */
-#include <stddef.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
+#include "dcr_path.h"
 #include "jni.h"
 
+typedef struct MeAssetFile {
+    int fd;
+} MeAssetFile;
+
+static void me_asset_file_finalize(JObj *self) {
+    MeAssetFile *file = (MeAssetFile *)self->p;
+    if (!file)
+        return;
+    if (file->fd >= 0)
+        close(file->fd);
+    free(file);
+    self->p = NULL;
+}
+
+static int me_asset_path(const char *name, char *out, size_t cap) {
+    if (!name || !*name || !out || cap == 0)
+        return 0;
+
+    const char *p = name;
+    if (!strncmp(p, "appbundle:", 10)) {
+        p += 10;
+        while (*p == '/')
+            p++;
+    }
+    const char *bang = strstr(p, "!/");
+    if (bang)
+        p = bang + 2;
+    while (*p == '/')
+        p++;
+
+    if (!strncmp(p, "assets/", 7))
+        p += 7;
+
+    if (!*p)
+        return 0;
+
+    /* Do not allow a virtual asset name to escape the game's assets folder. */
+    const char *part = p;
+    while (*part) {
+        const char *slash = strchr(part, '/');
+        size_t len = slash ? (size_t)(slash - part) : strlen(part);
+        if (len == 0 || (len == 1 && part[0] == '.') ||
+            (len == 2 && part[0] == '.' && part[1] == '.') ||
+            memchr(part, '\\', len))
+            return 0;
+        part = slash ? slash + 1 : part + len;
+    }
+
+    int n = snprintf(out, cap, "%s/assets/%s", dcr_game_root(), p);
+    return n > 0 && (size_t)n < cap;
+}
+
+static MeAssetFile *me_asset_open(const char *name) {
+    char path[768];
+    if (!me_asset_path(name, path, sizeof(path))) {
+        jni_throw("java/io/FileNotFoundException", name ? name : "(null)");
+        return NULL;
+    }
+
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        jni_throw("java/io/FileNotFoundException", path);
+        return NULL;
+    }
+
+    MeAssetFile *file = (MeAssetFile *)calloc(1, sizeof(*file));
+    if (!file) {
+        close(fd);
+        jni_throw("java/lang/OutOfMemoryError", "asset file");
+        return NULL;
+    }
+    file->fd = fd;
+    return file;
+}
+
+static jvalue me_main_activity_get_instance(JObj *self, const jvalue *args,
+                                            const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_l(jni_singleton("com/ea/blast/MainActivity"));
+}
+
+static jvalue me_main_activity_get_assets(JObj *self, const jvalue *args,
+                                          const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_l(jni_singleton("android/content/res/AssetManager"));
+}
+
+static jvalue me_activity_finish(JObj *self, const jvalue *args,
+                                 const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    debugPrintf("[me/jni] MainActivity.finish ignored during early bring-up\\n");
+    return jv_none();
+}
+
+static jvalue me_easp_set_log_enabled(JObj *self, const jvalue *args,
+                                      const JMethod *method) {
+    (void)self; (void)method;
+    debugPrintf("[me/jni] EASPHandler.setLogEnabled(%u)\\n",
+                (unsigned)(args ? args[0].z : 0));
+    return jv_none();
+}
+
+static jvalue me_input_open(JObj *self, const jvalue *args,
+                            const JMethod *method) {
+    (void)self; (void)method;
+    MeAssetFile *file = me_asset_open(args ? jni_utf(args[0].l) : NULL);
+    if (!file)
+        return jv_l(NULL);
+
+    JObj *stream = jni_new("java/io/InputStream");
+    if (!stream) {
+        if (file->fd >= 0) close(file->fd);
+        free(file);
+        jni_throw("java/lang/OutOfMemoryError", "InputStream");
+        return jv_l(NULL);
+    }
+    stream->p = file;
+    stream->finalize = me_asset_file_finalize;
+    return jv_l(stream);
+}
+
+static jvalue me_input_open_fd(JObj *self, const jvalue *args,
+                               const JMethod *method) {
+    (void)self; (void)method;
+    MeAssetFile *file = me_asset_open(args ? jni_utf(args[0].l) : NULL);
+    if (!file)
+        return jv_l(NULL);
+
+    JObj *afd = jni_new("android/content/res/AssetFileDescriptor");
+    if (!afd) {
+        if (file->fd >= 0) close(file->fd);
+        free(file);
+        jni_throw("java/lang/OutOfMemoryError", "AssetFileDescriptor");
+        return jv_l(NULL);
+    }
+    afd->p = file;
+    afd->finalize = me_asset_file_finalize;
+    return jv_l(afd);
+}
+
+static jvalue me_input_read(JObj *self, const jvalue *args,
+                            const JMethod *method) {
+    (void)method;
+    MeAssetFile *file = self ? (MeAssetFile *)self->p : NULL;
+    JObj *array = args ? (JObj *)args[0].l : NULL;
+    jint offset = args ? args[1].i : 0;
+    jint length = args ? args[2].i : 0;
+    if (!file || file->fd < 0 || !array || array->kind != JK_ARRAY ||
+        array->a.elem != 'B' || offset < 0 || length < 0 ||
+        offset > array->a.len || length > array->a.len - offset)
+        return jv_i(-1);
+    if (length == 0)
+        return jv_i(0);
+
+    ssize_t n = read(file->fd, (uint8_t *)array->a.data + offset, (size_t)length);
+    return jv_i(n < 0 ? -1 : (jint)n);
+}
+
+static jvalue me_input_skip(JObj *self, const jvalue *args,
+                            const JMethod *method) {
+    (void)method;
+    MeAssetFile *file = self ? (MeAssetFile *)self->p : NULL;
+    jlong amount = args ? args[0].j : 0;
+    if (!file || file->fd < 0 || amount < 0)
+        return jv_j(0);
+    off_t before = lseek(file->fd, 0, SEEK_CUR);
+    if (before < 0)
+        return jv_j(0);
+    off_t after = lseek(file->fd, (off_t)amount, SEEK_CUR);
+    return jv_j(after < 0 ? 0 : (jlong)(after - before));
+}
+
+static jvalue me_input_close(JObj *self, const jvalue *args,
+                             const JMethod *method) {
+    (void)args; (void)method;
+    MeAssetFile *file = self ? (MeAssetFile *)self->p : NULL;
+    if (file && file->fd >= 0) {
+        close(file->fd);
+        file->fd = -1;
+    }
+    return jv_none();
+}
+
+static jvalue me_asset_fd_length(JObj *self, const jvalue *args,
+                                 const JMethod *method) {
+    (void)args; (void)method;
+    MeAssetFile *file = self ? (MeAssetFile *)self->p : NULL;
+    struct stat st;
+    if (!file || file->fd < 0 || fstat(file->fd, &st) != 0)
+        return jv_j(-1);
+    return jv_j((jlong)st.st_size);
+}
+
+static jvalue me_asset_list(JObj *self, const jvalue *args,
+                            const JMethod *method) {
+    (void)self; (void)method;
+    char path[768];
+    if (!me_asset_path(args ? jni_utf(args[0].l) : "", path, sizeof(path)))
+        snprintf(path, sizeof(path), "%s/assets", dcr_game_root());
+
+    DIR *dir = opendir(path);
+    if (!dir)
+        return jv_l(jni_array('L', 0));
+
+    char **names = NULL;
+    size_t count = 0;
+    size_t capacity = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, ".."))
+            continue;
+        if (count >= 4096)
+            break;
+        if (count == capacity) {
+            size_t next = capacity ? capacity * 2 : 16;
+            char **grown = (char **)realloc(names, next * sizeof(*names));
+            if (!grown)
+                break;
+            names = grown;
+            capacity = next;
+        }
+        names[count] = strdup(entry->d_name);
+        if (!names[count])
+            break;
+        count++;
+    }
+    closedir(dir);
+
+    JObj *array = jni_array('L', (jsize)count);
+    if (!array) {
+        for (size_t i = 0; i < count; i++) free(names[i]);
+        free(names);
+        jni_throw("java/lang/OutOfMemoryError", "AssetManager.list");
+        return jv_l(NULL);
+    }
+
+    JObj **items = (JObj **)array->a.data;
+    for (size_t i = 0; i < count; i++) {
+        items[i] = jni_str(names[i]);
+        free(names[i]);
+    }
+    free(names);
+    return jv_l(array);
+}
+
+static JObj *me_storage_string(JObj **slot, const char *relative) {
+    if (!*slot)
+        *slot = jni_str_fmt("%s/%s", dcr_game_root(), relative);
+    return jni_retain(*slot);
+}
+
+static jvalue me_storage_internal(JObj *self, const jvalue *args,
+                                  const JMethod *method) {
+    static JObj *value;
+    (void)self; (void)args; (void)method;
+    return jv_l(me_storage_string(&value, "data/files"));
+}
+
+static jvalue me_storage_external(JObj *self, const jvalue *args,
+                                  const JMethod *method) {
+    static JObj *value;
+    (void)self; (void)args; (void)method;
+    return jv_l(me_storage_string(&value, "external"));
+}
+
+static jvalue me_storage_state(JObj *self, const jvalue *args,
+                               const JMethod *method) {
+    static JObj *value;
+    (void)self; (void)args; (void)method;
+    if (!value)
+        value = jni_str("mounted");
+    return jv_l(jni_retain(value));
+}
+
+static jvalue me_storage_dedicated(JObj *self, const jvalue *args,
+                                   const JMethod *method) {
+    static JObj *value;
+    (void)self; (void)args; (void)method;
+    return jv_l(me_storage_string(&value, "external/files"));
+}
+
+static jvalue me_storage_ctor(JObj *self, const jvalue *args,
+                              const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_none();
+}
+
 const JMethodDef jni_method_defs[] = {
+    {"com/ea/blast/MainActivity", "GetInstance",
+     "()Lcom/ea/blast/MainActivity;", me_main_activity_get_instance},
+    {"android/content/Context", "getAssets",
+     "()Landroid/content/res/AssetManager;", me_main_activity_get_assets},
+    {"android/app/Activity", "finish", "()V", me_activity_finish},
+
+    {"com/ea/easp/EASPHandler", "setLogEnabled", "(Z)V",
+     me_easp_set_log_enabled},
+
+    /* The Gamepad donor asks for these AssetManager operations on InputStream. */
+    {"java/io/InputStream", "open",
+     "(Ljava/lang/String;)Ljava/io/InputStream;", me_input_open},
+    {"java/io/InputStream", "openFd",
+     "(Ljava/lang/String;)Landroid/content/res/AssetFileDescriptor;", me_input_open_fd},
+    {"java/io/InputStream", "read", "([BII)I", me_input_read},
+    {"java/io/InputStream", "skip", "(J)J", me_input_skip},
+    {"java/io/InputStream", "close", "()V", me_input_close},
+    {"java/io/InputStream", "list", "(Ljava/lang/String;)[Ljava/lang/String;",
+     me_asset_list},
+    {"android/content/res/AssetFileDescriptor", "getLength", "()J",
+     me_asset_fd_length},
+
+    {"com/ea/EAMIO/StorageDirectory", "<init>", "()V", me_storage_ctor},
+    {"com/ea/EAMIO/StorageDirectory", "GetInternalStorageDirectory",
+     "()Ljava/lang/String;", me_storage_internal},
+    {"com/ea/EAMIO/StorageDirectory", "GetPrimaryExternalStorageDirectory",
+     "()Ljava/lang/String;", me_storage_external},
+    {"com/ea/EAMIO/StorageDirectory", "GetPrimaryExternalStorageState",
+     "()Ljava/lang/String;", me_storage_state},
+    {"com/ea/EAMIO/StorageDirectory", "GetDedicatedDirectory",
+     "()Ljava/lang/String;", me_storage_dedicated},
     {NULL, NULL, NULL, NULL},
 };
 
@@ -19,6 +344,8 @@ const JFieldDef jni_field_defs[] = {
 };
 
 const char *const jni_class_supers[][2] = {
+    {"com/ea/blast/MainActivity", "android/app/Activity"},
+    {"android/app/Activity", "android/content/Context"},
     {NULL, NULL},
 };
 
