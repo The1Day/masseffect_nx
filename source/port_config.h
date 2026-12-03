@@ -1,0 +1,23 @@
+/* Mass Effect: Infiltrator Gamepad target configuration for android32. */
+#ifndef MASSEFFECT_PORT_CONFIG_H
+#define MASSEFFECT_PORT_CONFIG_H
+
+#define PORT_TITLE   "Mass Effect: Infiltrator"
+#define PORT_NAME    "masseffect_nx"
+#define PORT_PACKAGE "com.ea.games.meinfiltrator_gamepad"
+#define PORT_BANNER  "masseffect_nx: Mass Effect: Infiltrator (Gamepad, ARM32)"
+#define PORT_ABI_DIR "lib/armeabi/"
+
+#define PORT_APK_DESC "Mass Effect: Infiltrator v1.0.58 Gamepad"
+
+/* Match by both package and the target ARM library, not by APK filename. */
+#define PORT_APK_ROLES                                                                         \
+  {.what = "the game", .need = (const char *const[]){"lib/armeabi/libMassEffect.so", NULL},    \
+   .package = PORT_PACKAGE}
+
+#define PORT_SETUP_NOTE "Preparing Mass Effect: Infiltrator"
+
+#define RT_PAD_MAX_PLAYERS 1
+#define RT_GL_BLIT 1 /* planned software cursor for the touch-oriented menus */
+
+#endif /* MASSEFFECT_PORT_CONFIG_H */
