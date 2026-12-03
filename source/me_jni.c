@@ -316,24 +316,42 @@ static jvalue me_asset_list(JObj *self, const jvalue *args,
     return jv_l(array);
 }
 
-static JObj *me_storage_string(JObj **slot, const char *relative) {
-    if (!*slot)
-        *slot = jni_str_fmt("%s/%s", dcr_game_root(), relative);
-    return jni_retain(*slot);
+static JObj *g_me_writable_storage;
+
+static JObj *me_storage_writable_dir(void) {
+    if (!g_me_writable_storage) {
+        char path[768];
+        int n = snprintf(path, sizeof(path), "%s/saves", dcr_game_root());
+        if (n <= 0 || (size_t)n >= sizeof(path)) {
+            debugPrintf("[me/storage] writable path is too long\\n");
+            return NULL;
+        }
+
+        if (mkdir(path, 0777) != 0 && errno != EEXIST) {
+            debugPrintf("[me/storage] could not create %s (errno=%d)\\n",
+                        path, errno);
+            return NULL;
+        }
+
+        g_me_writable_storage = jni_str(path);
+        if (g_me_writable_storage)
+            debugPrintf("[me/storage] common writable directory: %s\\n", path);
+    }
+    return g_me_writable_storage ? jni_retain(g_me_writable_storage) : NULL;
 }
 
 static jvalue me_storage_internal(JObj *self, const jvalue *args,
                                   const JMethod *method) {
-    static JObj *value;
     (void)self; (void)args; (void)method;
-    return jv_l(me_storage_string(&value, "data/files"));
+    return jv_l(me_storage_writable_dir());
 }
 
 static jvalue me_storage_external(JObj *self, const jvalue *args,
                                   const JMethod *method) {
     static JObj *value;
     (void)self; (void)args; (void)method;
-    return jv_l(me_storage_string(&value, "external"));
+    (void)value;
+    return jv_l(me_storage_writable_dir());
 }
 
 static jvalue me_storage_state(JObj *self, const jvalue *args,
@@ -349,7 +367,8 @@ static jvalue me_storage_dedicated(JObj *self, const jvalue *args,
                                    const JMethod *method) {
     static JObj *value;
     (void)self; (void)args; (void)method;
-    return jv_l(me_storage_string(&value, "external/files"));
+    (void)value;
+    return jv_l(me_storage_writable_dir());
 }
 
 static jvalue me_storage_ctor(JObj *self, const jvalue *args,
