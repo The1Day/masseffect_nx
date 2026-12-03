@@ -323,19 +323,19 @@ static JObj *me_storage_writable_dir(void) {
         char path[768];
         int n = snprintf(path, sizeof(path), "%s/saves", dcr_game_root());
         if (n <= 0 || (size_t)n >= sizeof(path)) {
-            debugPrintf("[me/storage] writable path is too long\\n");
+            debugPrintf("[me/storage] writable path is too long\n");
             return NULL;
         }
 
         if (mkdir(path, 0777) != 0 && errno != EEXIST) {
-            debugPrintf("[me/storage] could not create %s (errno=%d)\\n",
+            debugPrintf("[me/storage] could not create %s (errno=%d)\n",
                         path, errno);
             return NULL;
         }
 
         g_me_writable_storage = jni_str(path);
         if (g_me_writable_storage)
-            debugPrintf("[me/storage] common writable directory: %s\\n", path);
+            debugPrintf("[me/storage] common writable directory: %s\n", path);
     }
     return g_me_writable_storage ? jni_retain(g_me_writable_storage) : NULL;
 }
@@ -348,9 +348,7 @@ static jvalue me_storage_internal(JObj *self, const jvalue *args,
 
 static jvalue me_storage_external(JObj *self, const jvalue *args,
                                   const JMethod *method) {
-    static JObj *value;
     (void)self; (void)args; (void)method;
-    (void)value;
     return jv_l(me_storage_writable_dir());
 }
 
@@ -365,9 +363,7 @@ static jvalue me_storage_state(JObj *self, const jvalue *args,
 
 static jvalue me_storage_dedicated(JObj *self, const jvalue *args,
                                    const JMethod *method) {
-    static JObj *value;
     (void)self; (void)args; (void)method;
-    (void)value;
     return jv_l(me_storage_writable_dir());
 }
 
