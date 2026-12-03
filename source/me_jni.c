@@ -628,7 +628,7 @@ static jvalue me_easp_keyboard_set_cursor(JObj *self, const jvalue *args,
     static unsigned logged;
     if (logged < 8) {
         logged++;
-        debugPrintf("[me/jni] EASP VirtualKeyboard.SetCursor(%d, %d) ignored\\n",
+        debugPrintf("[me/jni] EASP VirtualKeyboard.SetCursor(%d, %d) ignored\n",
                     args ? args[0].i : 0, args ? args[1].i : 0);
     }
     return jv_none();
