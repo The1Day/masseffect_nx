@@ -162,7 +162,7 @@ The user ran `tools/audit_donor.py` locally against `MASS-EFFECT-APK-1.0.58.apk`
 
 The library size matches the reference size in the Linux ARM port's donor manifest. Its full-file SHA-256 does **not** match the single reference value: actual `abb05328987d3f0cb7170e8863a8c83c6f64494d560d89202ab4ded9da48e9eb`, reference `deb5d808c398e327edaebc765ac1abf9feaf3ecf1bc7252de02bb9146c4fb62a`.
 
-The reference donor manifest defines 43 ordered critical file regions and their combined SHA-256 `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5`. Its validator accepts an unknown full-file SHA when size, ELF identity and critical-region digest match. The audit tool now calculates this exact ordered-region digest; its result is pending a rerun against the local APK.
+The reference donor manifest defines 43 ordered critical file regions and their combined SHA-256 `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5`. The second user-run audit reports exactly this digest: **critical-region match = true**. Its validator accepts an unknown full-file SHA when size, ELF identity and critical-region digest match. Therefore this donor passes the Linux reference's binary fingerprint validation despite its different whole-file SHA-256.
 
 The APK's Android manifest was not parsed because neither `aapt` nor `apkanalyzer` was available. The filename and the package-specific asset path are not independent proof of version code/version name.
 
@@ -179,7 +179,7 @@ The APK's Android manifest was not parsed because neither `aapt` nor `apkanalyze
 ### Implementation implications
 
 - Keep the donor module path and ABI as `lib/armeabi/libMassEffect.so`; the inspected ELF matches android32's 32-bit ARM target.
-- First compare the 43-region critical fingerprint. If it matches, the library passes the Linux reference's binary-region validation despite a different full-file SHA; if it does not, stop and identify the binary differences before applying version-specific patches.
+- The 43-region critical fingerprint matches the Linux reference. The native library passes that donor validator; keep the whole-file SHA difference recorded, but it is not a rejection condition for this reference.
 - Regenerate `tools/imports_needed.txt` and `source/imports.c` from this exact library using the pinned android32 `gen_imports.py`; do not hand-copy the 395-symbol list.
 - GL imports are handled separately by android32's GL resolver. The donor imports vendor-specific AMD, QCOM and NV extensions; verify what Mesa's `eglGetProcAddress` actually supplies and only add compatibility wrappers for confirmed missing functions.
 - Normalize the external archive's package-specific path into the port's canonical `assets/published/` tree.
