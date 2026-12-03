@@ -41,3 +41,6 @@ Thumbs.db
 libMassEffect.so
 assets.zip
 MASS-EFFECT-APK-1.0.58.apk
+
+# Local analysis output (share manually; do not commit the report)
+donor-audit.txt
