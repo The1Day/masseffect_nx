@@ -125,13 +125,13 @@ static void me_ensure_synthetic_jni_classes(void) {
     if (!f) {
         /* With no dex list the JNI runtime falls back to its permissive mode,
          * so there is no need to manufacture a partial classes.txt here. */
-        debugPrintf("[me/jni] classes.txt not present; using JNI fallback class policy\\n");
+        debugPrintf("[me/jni] classes.txt not present; using JNI fallback class policy\n");
         return;
     }
 
     char line[256];
     while (fgets(line, sizeof(line), f)) {
-        line[strcspn(line, "\\r\\n")] = 0;
+        line[strcspn(line, "\r\n")] = 0;
         for (unsigned i = 0; i < CLASS_COUNT; i++)
             if (!found[i] && !strcmp(line, classes[i]))
                 found[i] = 1;
@@ -148,7 +148,7 @@ static void me_ensure_synthetic_jni_classes(void) {
     if (!f)
         fatal_error("Could not update classes.txt with port-owned JNI shim classes.");
     for (unsigned i = 0; i < CLASS_COUNT; i++) {
-        if (!found[i] && fprintf(f, "%s\\n", classes[i]) < 0) {
+        if (!found[i] && fprintf(f, "%s\n", classes[i]) < 0) {
             fclose(f);
             fatal_error("Could not append a port-owned JNI shim class to classes.txt.");
         }
@@ -156,7 +156,7 @@ static void me_ensure_synthetic_jni_classes(void) {
     if (fclose(f) != 0)
         fatal_error("Could not finish updating classes.txt.");
 
-    debugPrintf("[me/jni] registered %u port-owned classes in classes.txt\\n", missing);
+    debugPrintf("[me/jni] registered %u port-owned classes in classes.txt\n", missing);
 }
 
 /* Extract the complete Android APK assets/ tree, not just EAMCore.ini.
