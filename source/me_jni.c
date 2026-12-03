@@ -92,7 +92,7 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
         p += strlen(external_prefix);
     } else {
         char marker[192];
-        snprintf(marker, sizeof(marker), "/Android/data/%s/", DCR_PKG_NAME);
+        snprintf(marker, sizeof(marker), "Android/data/%s/", DCR_PKG_NAME);
         const char *external = strstr(p, marker);
         if (external)
             p = external + strlen(marker);
