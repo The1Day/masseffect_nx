@@ -105,11 +105,14 @@ void me_extract_apk_assets(RtSetupCtx *ctx) {
 
         asset_count++;
         total_bytes += info.m_uncomp_size;
-        fingerprint = mz_crc32(fingerprint, info.m_filename,
-                                (mz_uint)strlen(info.m_filename) + 1);
-        fingerprint = mz_crc32(fingerprint, &info.m_crc32, sizeof(info.m_crc32));
-        fingerprint = mz_crc32(fingerprint, &info.m_uncomp_size,
-                                sizeof(info.m_uncomp_size));
+        fingerprint = (mz_uint32)mz_crc32(
+            fingerprint, (const unsigned char *)info.m_filename,
+            strlen(info.m_filename) + 1);
+        fingerprint = (mz_uint32)mz_crc32(
+            fingerprint, (const unsigned char *)&info.m_crc32, sizeof(info.m_crc32));
+        fingerprint = (mz_uint32)mz_crc32(
+            fingerprint, (const unsigned char *)&info.m_uncomp_size,
+            sizeof(info.m_uncomp_size));
     }
 
     if (!asset_count)
@@ -169,7 +172,7 @@ void me_extract_apk_assets(RtSetupCtx *ctx) {
                                  asset_count);
         int p1 = ctx->p0 + (int)((uint64_t)(done + 1) * (uint64_t)(ctx->p1 - ctx->p0) /
                                  asset_count);
-        if (rt_setup_extract_entry(&ctx->apk, (int)i, dst,
+        if (rt_setup_extract_entry(ctx->apk, (int)i, dst,
                                    "Installing Mass Effect APK assets", p0, p1) != 0)
             fatal_error("Could not extract APK asset %s.", info.m_filename);
         done++;
