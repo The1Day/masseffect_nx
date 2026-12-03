@@ -44,6 +44,70 @@ static so_module g_game;
 static int g_game_staged;
 static int g_game_sealed;
 
+/*
+ * The Gamepad build can leave its boot state machine waiting for Android's
+ * orientation-change completion. Acknowledge this state after presenting a
+ * frame, but only after checking the addresses against writable PT_LOADs.
+ */
+#define ME_ORIENTATION_WAIT_FROM_TEXT 0x00aabd90u
+#define ME_GAME_APPLICATION_SLOT_FROM_TEXT 0x00aabdb4u
+
+static volatile int32_t *g_wait_for_orientation;
+
+static int me_range_is_writable(const so_module *module, uintptr_t address,
+                                size_t size) {
+    if (!module || size == 0 || address > UINTPTR_MAX - size)
+        return 0;
+    for (int i = 0; i < module->phnum; i++) {
+        const Elf32_Phdr *ph = &module->phdr[i];
+        if (ph->p_type != PT_LOAD || !(ph->p_flags & PF_W))
+            continue;
+        uintptr_t start = (uintptr_t)module->load_virtbase + ph->p_vaddr;
+        uintptr_t end = start + ph->p_memsz;
+        if (address >= start && address + size <= end)
+            return 1;
+    }
+    return 0;
+}
+
+static void me_orientation_handshake_init(so_module *module) {
+    uintptr_t text_base = 0;
+    for (int i = 0; module && i < module->phnum; i++) {
+        const Elf32_Phdr *ph = &module->phdr[i];
+        if (ph->p_type == PT_LOAD && (ph->p_flags & PF_X)) {
+            text_base = (uintptr_t)module->load_virtbase + ph->p_vaddr;
+            break;
+        }
+    }
+    if (!text_base) {
+        debugPrintf("[me] orientation handshake unavailable: no executable PT_LOAD\n");
+        return;
+    }
+
+    uintptr_t wait_address = text_base + ME_ORIENTATION_WAIT_FROM_TEXT;
+    uintptr_t app_slot_address = text_base + ME_GAME_APPLICATION_SLOT_FROM_TEXT;
+    if (!me_range_is_writable(module, wait_address, sizeof(int32_t)) ||
+        !me_range_is_writable(module, app_slot_address, sizeof(void *))) {
+        debugPrintf("[me] orientation handshake disabled: reference words are outside writable PT_LOAD\n");
+        return;
+    }
+
+    g_wait_for_orientation = (volatile int32_t *)wait_address;
+    debugPrintf("[me] orientation handshake word=%p initial=%ld app-slot=%p\n",
+                (void *)g_wait_for_orientation,
+                (long)*g_wait_for_orientation, (void *)app_slot_address);
+}
+
+static void me_orientation_handshake_ack(void) {
+    if (!g_wait_for_orientation)
+        return;
+    const int32_t state = *g_wait_for_orientation;
+    if (state == 1) {
+        *g_wait_for_orientation = 0;
+        debugPrintf("[me] orientation handshake acknowledged after present\n");
+    }
+}
+
 const RtSetupPlan port_setup_plan = {
     .libs = k_game_libs,
     .nlibs = 1,
@@ -163,6 +227,7 @@ void port_run(void) {
     native_on_surface_created();
     debugPrintf("[me] NativeOnSurfaceCreated returned\n");
 
+    me_orientation_handshake_init(&g_game);
     me_input_init(&g_game);
     debugPrintf("[me] entering Switch frame loop\n");
     while (appletMainLoop() && !rt_exit_requested()) {
@@ -181,6 +246,7 @@ void port_run(void) {
         if (me_input_cursor_position(&cursor_x, &cursor_y))
             me_renderer_draw_cursor(cursor_x, cursor_y);
         me_renderer_swap();
+        me_orientation_handshake_ack();
     }
     debugPrintf("[me] frame loop ended (%u EGL frame(s))\n",
                 (unsigned)dcr_gl_frames());
