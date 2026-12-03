@@ -33,7 +33,9 @@ The public-source portion and first local donor report are complete. The updated
 
 - [x] Inspect the donor library's ARM32 ELF headers, imports/exports and load span from the local audit report.
 - [x] Confirm the external archive contains the expected package-specific `published/` tree at sufficient file count/size.
-- [ ] Re-run the updated audit to compare the library SHA-256, find `EAMCore.ini` inside the APK, and verify sentinel asset sizes.
+- [x] Find and validate `EAMCore.ini` inside APK against the reference size/hash.
+- [x] Verify `published/` tree thresholds and two sentinel files.
+- [ ] Re-run updated audit to compare the 43-region critical fingerprint of the native library.
 - [ ] Verify the APK manifest's package and version.
 - [ ] Replace the empty `source/imports.c` using android32's `gen_imports.py`.
 - [ ] Compare every unresolved symbol against android32 shims and identify only genuinely missing services.
