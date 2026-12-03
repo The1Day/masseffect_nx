@@ -550,9 +550,11 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
     const size_t root_len = strlen(root);
     const char *scheme = strstr(real, "appbundle:/");
     if (scheme) {
-        const char *asset = scheme + sizeof("appbundle:/") - 1;
-        while (*asset == '/')
-            asset++;
+        char asset[512];
+        const char *suffix = scheme + sizeof("appbundle:/") - 1;
+        while (*suffix == '/')
+            suffix++;
+        snprintf(asset, sizeof(asset), "%s", suffix);
         int n = snprintf(out, cap, "%s/assets/%s", root, asset);
         return n > 0 && (size_t)n < cap ? out : real;
     }
@@ -566,6 +568,12 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
         else if (!strncmp(tail, "/data/files/published", 21) &&
                  (tail[21] == '/' || tail[21] == '\0'))
             published = tail + 21;
+        else if (!strncmp(tail, "/data/published", 15) &&
+                 (tail[15] == '/' || tail[15] == '\0'))
+            published = tail + 15;
+        else if (!strncmp(tail, "/external/published", 19) &&
+                 (tail[19] == '/' || tail[19] == '\0'))
+            published = tail + 19;
         else if (!strncmp(tail, "/external/files/published", 25) &&
                  (tail[25] == '/' || tail[25] == '\0'))
             published = tail + 25;
@@ -582,7 +590,11 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
     }
 
     if (published) {
-        int n = snprintf(out, cap, "%s/assets/published%s", root, published);
+        /* published may point into out when dcr_translate_path() has already
+         * translated an Android external-storage name. Copy before writing. */
+        char suffix[512];
+        snprintf(suffix, sizeof(suffix), "%s", published);
+        int n = snprintf(out, cap, "%s/assets/published%s", root, suffix);
         return n > 0 && (size_t)n < cap ? out : real;
     }
     return real;
