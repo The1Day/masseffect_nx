@@ -20,6 +20,7 @@
 #include "me_input.h"
 #include "rt_applet.h"
 #include "gl_layer.h"
+#include "rt_audout.h"
 #include "rt_boot.h"
 #include "rt_settings.h"
 #include "so_util.h"
@@ -178,6 +179,17 @@ void port_run(void) {
                 (unsigned)dcr_gl_frames());
     rt_applet_stop();
     me_renderer_close();
+}
+
+void port_focus_lost(void) {
+    debugPrintf("[me] focus lost: releasing input and pausing audout\n");
+    me_input_reset();
+    rt_audout_pause(1);
+}
+
+void port_focus_gained(void) {
+    debugPrintf("[me] focus regained: resuming audout\n");
+    rt_audout_pause(0);
 }
 
 const char *port_apk_help(void) {
