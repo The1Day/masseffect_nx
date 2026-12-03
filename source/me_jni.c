@@ -18,6 +18,7 @@
 #include "jni.h"
 #include "me_audio.h"
 #include "rt_applet.h"
+#include "rt_window.h"
 #include "so_util.h"
 #include "util.h"
 
@@ -415,6 +416,95 @@ static jvalue me_storage_ctor(JObj *self, const jvalue *args,
     return jv_none();
 }
 
+/* ------------------------------------------------ platform delegate
+ * The gamepad Android shell queries Java for device capabilities and display
+ * geometry before it creates its first scene. The runtime has no Android
+ * framework behind it, so answer those queries from the Switch window instead
+ * of letting JNI's generic default return zero for every numeric method.
+ */
+static jvalue me_platform_noop(JObj *self, const jvalue *args,
+                               const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_none();
+}
+
+static jvalue me_platform_false(JObj *self, const jvalue *args,
+                                const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_z(0);
+}
+
+static jvalue me_platform_zero(JObj *self, const jvalue *args,
+                                const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_i(0);
+}
+
+static jvalue me_application_version_code(JObj *self, const jvalue *args,
+                                           const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_i(1058);
+}
+
+static jvalue me_application_version(JObj *self, const jvalue *args,
+                                      const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_l(jni_str("1.0.58"));
+}
+
+static jvalue me_platform_string(JObj *self, const jvalue *args,
+                                  const JMethod *method) {
+    (void)self; (void)args;
+    const char *value = "";
+    if (method) {
+        if (!strcmp(method->name, "GetManufacturer"))
+            value = "Nintendo";
+        else if (!strcmp(method->name, "GetDeviceModel") ||
+                 !strcmp(method->name, "GetDeviceName"))
+            value = "Nintendo Switch";
+        else if (!strcmp(method->name, "GetChipset"))
+            value = "NVIDIA Tegra";
+        else if (!strcmp(method->name, "GetProcessorArchitecture"))
+            value = "armeabi-v7a";
+        else if (!strcmp(method->name, "GetHardwareFloatingPointSupport"))
+            value = "true";
+        /* Firmware, phone, subscriber ID, unique ID and locale are not
+         * exposed as Android-style strings by this port. Keep them empty. */
+    }
+    return jv_l(jni_str(value));
+}
+
+static jvalue me_display_width(JObj *self, const jvalue *args,
+                                const JMethod *method) {
+    int width = 0;
+    (void)self; (void)args; (void)method;
+    dcr_window_size(&width, NULL);
+    return jv_i(width > 0 ? width : 640);
+}
+
+static jvalue me_display_height(JObj *self, const jvalue *args,
+                                 const JMethod *method) {
+    int height = 0;
+    (void)self; (void)args; (void)method;
+    dcr_window_size(NULL, &height);
+    return jv_i(height > 0 ? height : 480);
+}
+
+static jvalue me_display_dpi(JObj *self, const jvalue *args,
+                              const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_f(160.0f);
+}
+
+/* The published tree and EAMCore.ini are validated and installed by setup
+ * before port_run() calls NativeOnCreate. The Android helper uses this flag
+ * to gate the first scene while its downloadable content is prepared. */
+static jvalue me_content_ready(JObj *self, const jvalue *args,
+                                const JMethod *method) {
+    (void)self; (void)args; (void)method;
+    return jv_z(1);
+}
+
 const JMethodDef jni_method_defs[] = {
     {"com/ea/blast/MainActivity", "GetInstance",
      "()Lcom/ea/blast/MainActivity;", me_main_activity_get_instance},
@@ -473,6 +563,56 @@ const JMethodDef jni_method_defs[] = {
      "()Ljava/lang/String;", me_storage_state},
     {"com/ea/EAMIO/StorageDirectory", "GetDedicatedDirectory",
      "()Ljava/lang/String;", me_storage_dedicated},
+    { "com/ea/blast/SystemAndroidDelegate", "<init>", "()V", me_platform_noop },
+    { "com/ea/blast/SystemAndroidDelegate", "GetAccelerometerCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetCameraCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetCompassCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetGyroscopeCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetMicrophoneCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetTouchPadCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetTouchScreenCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetTrackBallCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetVibratorCount", "()I", me_platform_zero },
+    { "com/ea/blast/SystemAndroidDelegate", "GetApplicationVersionCode", "()I", me_application_version_code },
+    { "com/ea/blast/SystemAndroidDelegate", "GetApplicationVersion", "()Ljava/lang/String;", me_application_version },
+    { "com/ea/blast/SystemAndroidDelegate", "GetChipset", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetFirmware", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetManufacturer", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetDeviceModel", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetDeviceName", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetPhoneNumber", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetDeviceSubscriberID", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetDeviceUniqueId", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetHardwareFloatingPointSupport", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetApiLevel", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetPlatformVersion", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetProcessorArchitecture", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetLanguage", "()Ljava/lang/String;", me_platform_string },
+    { "com/ea/blast/SystemAndroidDelegate", "GetLocale", "()Ljava/lang/String;", me_platform_string },
+
+    { "com/ea/blast/DisplayAndroidDelegate", "<init>", "()V", me_platform_noop },
+    { "com/ea/blast/DisplayAndroidDelegate", "GetDefaultWidth", "()I", me_display_width },
+    { "com/ea/blast/DisplayAndroidDelegate", "GetDefaultHeight", "()I", me_display_height },
+    { "com/ea/blast/DisplayAndroidDelegate", "GetDpiX", "()F", me_display_dpi },
+    { "com/ea/blast/DisplayAndroidDelegate", "GetDpiY", "()F", me_display_dpi },
+    { "com/ea/blast/DisplayAndroidDelegate", "SetStdOrientation", "(I)V", me_platform_noop },
+
+    { "com/ea/blast/DeviceOrientationHandlerAndroidDelegate", "<init>", "()V", me_platform_noop },
+    { "com/ea/blast/DeviceOrientationHandlerAndroidDelegate", "OnLifeCycleFocusGained", "()V", me_platform_noop },
+    { "com/ea/blast/DeviceOrientationHandlerAndroidDelegate", "SetEnabled", "(Z)V", me_platform_noop },
+
+    { "com/ea/blast/PowerManagerAndroid", "<init>", "()V", me_platform_noop },
+    { "com/ea/blast/PowerManagerAndroid", "ApplyKeepAwake", "(Z)V", me_platform_noop },
+
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "<init>", "()V", me_platform_noop },
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "IsVisible", "()Z", me_platform_false },
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "UserSetVisible", "(Z)V", me_platform_noop },
+
+    { "com/ea/blast/PhysicalKeyboardAndroidDelegate", "<init>", "()V", me_platform_noop },
+    { "com/ea/blast/PhysicalKeyboardAndroidDelegate", "IsPhysicalKeyboardVisible", "()Z", me_platform_false },
+    { "com/ea/blast/VirtualKeyboardAndroidDelegate", "OnPhysicalKeyboardVisibilityChanged", "(Z)V", me_platform_noop },
+
+    { "com/ea/games/Util", "isContentReady", "()Z", me_content_ready },
     {NULL, NULL, NULL, NULL},
 };
 
