@@ -1,13 +1,21 @@
 /*
- * Minimal adapter shell for the android32 port contract.
+ * Mass Effect Gamepad adapter for the pinned android32 runtime.
  *
- * This file deliberately does not load libMassEffect.so yet. The loader,
- * import table, JNI class handlers, data bridge, audio and frame loop will be
- * implemented only after donor ELF/assets inspection.
+ * Stage 1: extract the donor .so, load/relocate/resolve it with android32
+ * so_util, then seal and execute its ELF constructors and call JNI_OnLoad.
+ * EA subsystem startup, game activity objects, renderer callbacks, audio and
+ * the frame loop are deliberately separate milestones.
  */
+#include <stdint.h>
+#include <stdio.h>
+
 #include "dcr_setup.h"
 #include "error.h"
+#include "imports.h"
+#include "jni.h"
 #include "rt_boot.h"
+#include "rt_settings.h"
+#include "so_util.h"
 
 void me_compat_init(void);
 
@@ -15,12 +23,16 @@ static const char *const k_game_libs[] = {
     "libMassEffect.so",
 };
 
+static so_module g_game;
+static int g_game_staged;
+static int g_game_sealed;
+
 const RtSetupPlan port_setup_plan = {
     .libs = k_game_libs,
     .nlibs = 1,
     .libs_what = "Unpacking the Mass Effect native library",
     .apk_requirement =
-        "This port requires the Mass Effect: Infiltrator Gamepad v1.0.58 APK "
+        "This port requires the Mass Effect: Infiltrator Gamepad APK "
         "(com.ea.games.meinfiltrator_gamepad, ARM32 armeabi).",
     .libs_p0 = 650,
     .libs_p1 = 850,
@@ -29,18 +41,86 @@ const RtSetupPlan port_setup_plan = {
 };
 
 int port_load(const char *apk) {
-    /* Generic android32 setup extracts the selected library and classes.txt. */
+    char lib_path[512];
+
+    /* The shared runtime extracts libMassEffect.so and writes classes.txt. */
     dcr_setup_from_apk(apk);
-    me_compat_init(); /* Bionic timezone globals, before any EA/JNI startup */
+    me_compat_init();
+    rt_root_path(lib_path, sizeof lib_path, "libMassEffect.so");
+
+    debugPrintf("[me] loading donor module: %s\n", lib_path);
+    int rc = so_load(&g_game, lib_path, NULL, PORT_SO_REGION_BYTES);
+    if (rc != 0)
+        fatal_error("so_load(libMassEffect.so) failed: %d", rc);
+
+    debugPrintf("[me] ELF loaded: %d symbols, image %lu KB at %p\n",
+                g_game.num_syms, (unsigned long)(g_game.load_size >> 10),
+                g_game.load_virtbase);
+
+    rc = so_relocate(&g_game);
+    if (rc != 0)
+        fatal_error("so_relocate(libMassEffect.so) failed: %d", rc);
+
+    int helpers = so_fix_kuser_helpers(&g_game);
+    if (helpers < 0)
+        fatal_error("so_fix_kuser_helpers called after sealing the module");
+
+    /* The runtime's generated dcr_imports table and GL resolver serve imports. */
+    int missing = so_resolve(&g_game, NULL, 0, 0);
+    if (missing != 0)
+        fatal_error("libMassEffect.so still has %d unresolved imports. "
+                    "Check the GL resolver and donor import audit.", missing);
+
+    g_game_staged = 1;
+    debugPrintf("[me] relocations and imports complete; module remains staged\n");
     return 0;
 }
 
+static void me_start_native_module(void) {
+    if (!g_game_staged || g_game_sealed)
+        fatal_error("Mass Effect module is not in the staged state");
+
+    /* Create the generic JNIEnv/JavaVM before any game constructor runs. */
+    jni_init();
+
+    so_finalize(&g_game);
+    so_flush_caches(&g_game);
+    g_game_sealed = 1;
+    debugPrintf("[me] module sealed: executable text and writable data mapped\n");
+
+    /* Constructors may call JNI. The generic VM is therefore already ready. */
+    so_execute_init_array(&g_game);
+    debugPrintf("[me] ELF constructors completed\n");
+
+    uintptr_t entry = so_try_find_addr_rx(&g_game, "JNI_OnLoad");
+    if (!entry)
+        fatal_error("libMassEffect.so does not export JNI_OnLoad");
+
+    typedef jint (*JniOnLoadFn)(void *vm, void *reserved);
+    JniOnLoadFn on_load = (JniOnLoadFn)entry;
+    jint version = on_load(g_jni_vm, NULL);
+    debugPrintf("[me] JNI_OnLoad returned 0x%08x\n", (unsigned)version);
+
+    /* The donor requests JNI 1.6. Do not proceed into game callbacks until
+     * JNI_OnLoad has accepted the runtime's JavaVM. */
+    if (version != JNI_VERSION_1_6)
+        fatal_error("JNI_OnLoad rejected the runtime (returned 0x%08x)",
+                    (unsigned)version);
+
+    /* Keep the ELF metadata until all constructors and JNI_OnLoad have run. */
+    so_free_temp(&g_game);
+}
+
 void port_run(void) {
-    fatal_error("Mass Effect adapter is not implemented yet. See docs/ROADMAP.md.");
+    me_start_native_module();
+
+    fatal_error("Mass Effect native module loaded and JNI_OnLoad completed. "
+                "EA subsystem startup, activity objects, renderer, audio, "
+                "input and frame loop are the next implementation milestone.");
 }
 
 const char *port_apk_help(void) {
-    return "Place your own Mass Effect: Infiltrator Gamepad v1.0.58 APK in "
+    return "Place your own Mass Effect: Infiltrator Gamepad APK in "
            "/switch/masseffect_nx/. The required game data must be installed "
            "separately; see docs/ARCHITECTURE.md.";
 }
