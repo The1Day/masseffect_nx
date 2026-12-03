@@ -23,6 +23,54 @@ REFERENCE_SHA1 = "ea58b733d3d267ab639431b50539542faa43f0d0"
 REFERENCE_SO_SHA256 = "deb5d808c398e327edaebc765ac1abf9feaf3ecf1bc7252de02bb9146c4fb62a"
 REFERENCE_EAMCORE_SIZE = 3119
 REFERENCE_EAMCORE_SHA256 = "d5b49184291c9a56928481380e19e8ead7f2df7b031201ffad52d8f374e05335"
+REFERENCE_CRITICAL_REGIONS_SHA256 = "14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5"
+# Ordered (file offset, byte count) pairs from the Linux ARM donor manifest.
+# The digest is SHA-256 over the concatenated bytes in this exact order.
+REFERENCE_CRITICAL_REGIONS = (
+    (5777644, 4),
+    (5777648, 4),
+    (5777668, 4),
+    (5777688, 4),
+    (5777708, 4),
+    (5777712, 4),
+    (5777732, 4),
+    (5796244, 4),
+    (5796252, 4),
+    (5796264, 4),
+    (5801980, 4),
+    (5801984, 4),
+    (5801988, 4),
+    (5802600, 4),
+    (5802716, 4),
+    (5830896, 4),
+    (5830904, 4),
+    (5830908, 4),
+    (5830916, 4),
+    (5830920, 4),
+    (5830924, 4),
+    (5831008, 4),
+    (5831016, 4),
+    (5831020, 4),
+    (5831028, 4),
+    (5831036, 4),
+    (5831040, 4),
+    (5839564, 4),
+    (5839568, 4),
+    (2277228, 4),
+    (2276328, 4),
+    (2273812, 4),
+    (1850748, 4),
+    (8089320, 4),
+    (7143964, 4),
+    (6433704, 4),
+    (6450228, 4),
+    (6454360, 4),
+    (4252444, 4),
+    (2605636, 4),
+    (2615660, 4),
+    (3200756, 64),
+    (2359292, 64),
+)
 
 
 def c_string(data: bytes, offset: int) -> str:
@@ -193,6 +241,18 @@ def parse_elf32(data: bytes) -> dict:
     }
 
 
+def critical_regions_sha256(data: bytes) -> str:
+    h = hashlib.sha256()
+    for offset, size in REFERENCE_CRITICAL_REGIONS:
+        end = offset + size
+        if offset < 0 or end > len(data):
+            raise ValueError(
+                f"critical region 0x{offset:x}+{size} outside library ({len(data)} bytes)"
+            )
+        h.update(data[offset:end])
+    return h.hexdigest()
+
+
 def inspect_apk(apk: Path) -> None:
     print("=== APK ===")
     print("File:", apk)
@@ -231,6 +291,11 @@ def inspect_apk(apk: Path) -> None:
         print("Library SHA256:", so_sha256)
         print("Reference library SHA256:", REFERENCE_SO_SHA256)
         print("Reference library SHA256 match:", so_sha256.lower() == REFERENCE_SO_SHA256)
+        critical_sha256 = critical_regions_sha256(so_data)
+        print("Critical regions count:", len(REFERENCE_CRITICAL_REGIONS))
+        print("Critical regions SHA256:", critical_sha256)
+        print("Reference critical regions SHA256:", REFERENCE_CRITICAL_REGIONS_SHA256)
+        print("Reference critical regions match:", critical_sha256.lower() == REFERENCE_CRITICAL_REGIONS_SHA256)
 
     try:
         elf = parse_elf32(so_data)
