@@ -173,8 +173,10 @@ void port_run(void) {
             svcSleepThread(50000000ll);
             continue;
         }
-        me_input_poll();
+        /* Match the donor's loop: the engine advances first, then HID
+         * callbacks are dispatched against the initialized game singleton. */
         native_on_draw_frame();
+        me_input_poll();
         float cursor_x = 0.0f, cursor_y = 0.0f;
         if (me_input_cursor_position(&cursor_x, &cursor_y))
             me_renderer_draw_cursor(cursor_x, cursor_y);
