@@ -5,6 +5,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -15,6 +16,7 @@
 #include "error.h"
 
 #define ME_ASSETS_ZIP "assets.zip"
+#define ME_APK_ASSETS_PREFIX "assets/"
 #define ME_PUBLISHED_PREFIX "Android/data/com.ea.games.meinfiltrator_gamepad/published/"
 #define ME_PUBLISHED_MIN_FILES 1000u
 #define ME_PUBLISHED_MIN_BYTES 254000000ull
