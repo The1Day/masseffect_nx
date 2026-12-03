@@ -1,27 +1,27 @@
 # Build and verification status
 
-Updated: 2026-12-03
+Updated: 2026-12-04
 
 ## Current state
 
 **Both Switch build targets compile and link in CI.** The adapter now contains game-specific bootstrap, JNI/EA startup, external asset access, AudioTrack, GLES2 rendering, Switch input and a native frame loop.
 
-**No run on a physical Nintendo Switch has been verified.** The project has not yet demonstrated a successful donor-library load on the console, a first game frame, audio playback, a working menu or gameplay. A successful build must not be reported as a game boot.
+**A first physical-Switch launch is now confirmed, but a successful game boot to menu or playable state is not.** The supplied debug log records successful donor load/relocation, JNI_OnLoad, EASP/EAThread/EAIO/EAMIO initialization, NativeOnCreate, surface callbacks, EGL context creation, one successful eglSwapBuffers and entry into the frame loop. The log ends after the EAMTPlatform device-profile output; it contains no explicit exception or native backtrace, so the exact stop/crash point remains unknown. Do not claim a visible game frame, menu or gameplay from this trace alone.
 
 ## Latest reproducible build
 
 | Item | Value |
 |---|---|
-| Main commit | `f053e1497e32ff1ec96f1180a08cf4fead458284` |
-| Workflow | [GitHub Actions #76](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852) |
+| Main commit | `0a05979a78e1d52fcc5006bda545001140f63b1c` |
+| Workflow | [GitHub Actions #92](https://github.com/The1Day/masseffect_nx/actions/runs/47218807663) |
 | Conclusion | Success |
-| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47086121852/artifacts) |
-| Artifact ID | `15708361756` |
-| Artifact size | 6,495,386 bytes |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47218807663/artifacts) |
+| Artifact ID | `15781195508` |
+| Artifact size | 6,504,007 bytes |
 | Payload | `masseffect_nx.nsp` — 32-bit |
 | Launcher | `launcher/masseffect_nx.nro` — 64-bit |
 
-CI #76 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload. It includes the guarded orientation handshake and defers Switch HID input until the donor's orientation wait flag has been acknowledged.
+CI #92 completed the donor audit utility check, generated-import coverage check, libnx32 and Mesa32 setup, NSP payload build, launcher NRO build and artifact upload. The run was green on the platform-profile branch before the repository cleanup/documentation-only commits.
 
 Relevant preceding successful builds:
 - [#75](https://github.com/The1Day/masseffect_nx/actions/runs/47086017392) — absolute external Android published-path normalization, NSP + NRO.
@@ -34,15 +34,15 @@ Relevant preceding successful builds:
 | Area | Current implementation | Verification boundary |
 |---|---|---|
 | Shared runtime | android32 submodule at `50b352cfcf5979026789c25c85d058f55acb2b62` | Submodule checkout and cross-build pass |
-| Donor load path | `so_load`, relocation, import resolution, finalize, constructors, JNI_OnLoad | Compiles; not executed on Switch |
+| Donor load path | `so_load`, relocation, import resolution, finalize, constructors, JNI_OnLoad | Hardware log confirms ELF load/relocation, constructors and JNI_OnLoad returned |
 | Imports | 218/218 non-GL imports bound; 177 GL imports delegated to GL layer | CI `gen_imports.py --check` passes |
-| JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO; shared writable EAMIO path selected by a real write probe | Compiles; native calls not device-tested |
+| JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO; shared writable EAMIO path selected by a real write probe | Hardware log confirms JNI startup and all four EA subsystem calls completed |
 | External data | APK EAMCore extraction, external published ZIP extraction, relative/absolute Android path normalization | Setup code compiles; extraction not device-tested |
 | Asset JNI | InputStream, AssetManager, AssetFileDescriptor operations | Compiles; game resource access not device-tested |
 | Audio | AudioTrack JNI, PCM16 ring, 44.1 → 48 kHz resampling, audout pump, AudioCore init | Compiles; no Switch playback test |
-| Graphics | EGL window surface and GLES2 context; frame present; GLES2 cursor overlay | Compiles; no Switch frame/screenshot test |
+| Graphics | EGL window surface and GLES2 context; frame present; GLES2 cursor overlay | Hardware log confirms EGL context and one successful eglSwapBuffers; visible game content is unverified |
 | Input | Switch keys, Gamepad generic-motion, d-pad touchscreen cursor, focus reset | Compiles; no physical input test |
-| Frame lifecycle | NativeOnCreate, NativeOnSurfaceCreated, NativeOnDrawFrame applet loop, guarded orientation acknowledgement and pre-input gating | Compiles; no game loop test |
+| Frame lifecycle | NativeOnCreate, NativeOnSurfaceCreated, NativeOnSurfaceChanged and applet frame-loop entry | Hardware log confirms lifecycle callbacks and frame-loop entry; rendered game frame/menu remain unverified |
 
 ## Donor and asset audit evidence
 
@@ -62,14 +62,13 @@ The local report does not prove a full manifest/version match, successful import
 
 ## Known runtime blockers / unverified work
 
-1. **First physical load:** verify ELF mapping, relocation and JNI_OnLoad on Switch.
-2. **EA startup:** confirm all four EA subsystem calls return without JNI exception or native fault.
-3. **Asset path:** confirm EAIO and the game's resource manager see the expected `published/` root and load actual files.
-4. **First frame:** verify EGL setup, NativeOnCreate, NativeOnSurfaceCreated and a non-black NativeOnDrawFrame.
-5. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions.
-6. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
-7. **Gameplay:** verify menu, first mission, transitions, saving and pause/resume.
-8. **Orientation / storage:** confirm the donor's orientation flag is in the validated writable segment, is acknowledged after present, and the selected EAMIO writable root supports actual save/module-data creation.
+1. **Post-platform initialization stop:** the supplied log ends after the EAMTPlatform device profile. It logs unhandled JNI methods for `AccelerometerAndroidDelegate`, `PhysicalKeyboardAndroidDelegate.IsNavigationVisible()` and `TouchSurfaceAndroid.IsTouchScreenMultiTouch()`; their role in the stop is not yet established, and the log has no exception/backtrace.
+2. **First visible frame:** verify a non-black rendered game frame and main menu.
+3. **Asset path:** confirm EAIO and the game's resource manager read the expected `published/` root and load actual files.
+4. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions.
+5. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
+6. **Gameplay and saves:** verify first mission, transitions, save/load and pause/resume.
+7. **Orientation / storage:** confirm the donor's orientation flag is acknowledged after present and the selected EAMIO writable root supports actual save/module-data creation.
 
 ## Runtime test procedure
 

@@ -7,12 +7,21 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <string.h>
+
 #include "dcr_path.h"
 #include "error.h"
 #include "jni.h"
 #include "me_game_startup.h"
 
 void me_jni_bind_game_module(so_module *module);
+
+/* The donor receives Android/POSIX paths, never Horizon's sdmc: prefix.
+ * android32 adds that device prefix back at the filesystem boundary.
+ */
+static const char *me_engine_path(const char *path) {
+    return path && !strncmp(path, "sdmc:", 5) ? path + 5 : path;
+}
 
 static uintptr_t me_require_export(so_module *module, const char *name) {
     uintptr_t address = so_try_find_addr_rx(module, name);
@@ -48,8 +57,8 @@ void me_game_startup(so_module *module) {
      * the game root. Passing pre-appended data/files and external/files makes
      * its own path builder append a second virtual root (seen as saves/sdmc:).
      */
-    void *files_dir = jni_str(dcr_game_root());
-    void *external_dir = jni_str(dcr_game_root());
+    void *files_dir = jni_str(me_engine_path(dcr_game_root()));
+    void *external_dir = jni_str(me_engine_path(dcr_game_root()));
 
     if (!easp_handler || !asset_manager || !files_dir || !external_dir)
         fatal_error("Could not allocate Mass Effect's startup JNI objects");

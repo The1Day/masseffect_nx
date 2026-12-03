@@ -32,10 +32,10 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Implement the `so_util` load/relocate/resolve/finalize sequence.
 - [x] Use android32 JNI core and donor JNI_OnLoad.
 - [x] Generate the donor import table with the pinned runtime generator.
-- [ ] Execute load, relocation and JNI_OnLoad on physical Switch.
-- [ ] Confirm constructors and imports behave at runtime.
+- [x] Confirm donor ELF load/relocation, constructors and JNI_OnLoad return on physical Switch (hardware debug log).
+- [ ] Confirm all runtime imports and native subsystems behave throughout gameplay.
 
-**State:** implementation compiles; device execution is unverified.
+**State:** donor load, relocation, constructors and JNI_OnLoad are confirmed on hardware; sustained native execution remains unverified.
 
 ## M3 — EA startup and game data
 
@@ -46,10 +46,11 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Provide one EAMIO writable root for all three storage getters, chosen by a write-probe.
 - [x] Implement AudioCore startup before NativeOnCreate.
 - [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
-- [ ] Confirm EA startup and resource loading on Switch.
-- [ ] Capture the first successful game frame.
+- [x] Confirm EASP, EAThread, EAIO and EAMIO initialization completes on Switch.
+- [ ] Confirm game resource loading from the published tree.
+- [ ] Capture the first visible rendered game frame.
 
-**State:** source implementation is present and build-verified; actual engine startup and first frame are not confirmed.
+**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed in the hardware log; published-resource loading and a visible game frame are not yet confirmed.
 
 ## M4 — Graphics, audio and controls
 
@@ -64,12 +65,13 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Add the guarded donor orientation-completion handshake after present.
 - [x] Gate HID callbacks until the orientation wait flag is acknowledged.
 - [x] Release AudioCore and stop/close audout on frame-loop exit.
-- [ ] Verify visible cursor, menu taps and GLES2 rendering on device.
+- [x] Confirm EGL context creation and one successful buffer swap on device.
+- [ ] Verify visible game rendering, cursor and menu taps.
 - [ ] Verify audible sound and audio lifecycle on device.
 - [ ] Verify all buttons/sticks and menu/gameplay transitions on device.
 - [ ] Verify suspend/resume and handheld/docked behavior.
 
-**State:** adapters compile/link. Orientation handshake, writable storage selection and clean audio shutdown are implemented; no physical controller, rendering or audio test has been completed.
+**State:** EGL context, first buffer swap and entry into the applet frame loop are confirmed; visible rendering, controller behavior and audio playback remain unverified.
 
 ## M5 — First playable slice
 
