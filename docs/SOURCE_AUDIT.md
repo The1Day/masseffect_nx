@@ -142,19 +142,46 @@ The two Mass Effect references differ in one important placement:
 
 The Linux reference's current source explicitly explains why AudioCore must be initialized before the game starts opening sound resources. The initial Switch implementation should follow this more recent, runtime-tested Linux sequence as a hypothesis, but keep the call isolated and validate it against the actual target build. Do not silently mix the two source sequences.
 
-## 6. Donor and game-data verification status
+## 6. Donor audit report (user-run)
 
-The following files have been uploaded to the conversation:
-- `MASS-EFFECT-APK-1.0.58.apk`;
-- `assets.zip`.
+The user ran `tools/audit_donor.py` locally against `MASS-EFFECT-APK-1.0.58.apk` and `assets.zip`; the report was supplied on 2026-12-03.
 
-Their presence is confirmed, but the local binary-analysis environment did not complete an inspection of their bytes during this pass. Therefore the following are **not yet marked verified** for the uploaded copy:
-- APK package/version and manifest;
-- `libMassEffect.so` SHA-1 and ELF header/ABI;
-- `DT_NEEDED`, imports, exports, relocation types, load span and GL imports;
-- asset archive root layout, `EAMCore.ini`, `published/` and required subdirectories.
+### APK and native library
 
-The README/hash/path from an upstream project is a reference, not proof that the user's uploaded files match it.
+- APK size: 17,893,292 bytes.
+- APK SHA-1: `2a6d59c45c407203d5b53ceb554deb027829eaa8`; it does not match the upstream Linux reference APK SHA-1 `ea58b733d3d267ab639431b50539542faa43f0d0`.
+- The expected entry `lib/armeabi/libMassEffect.so` is present.
+- Native library size: 16,952,541 bytes.
+- Reported library SHA-1: `62402531186a834a56494e4b728748175adbb5d3`.
+- ELF: ELF32, little-endian, ARM, DYN; PT_LOAD span 11,787,864 bytes.
+- The report enumerates 395 undefined global/weak symbols and 750 exported symbols.
+- JNI exports include `JNI_OnLoad`, `MassEffect_runEntryPoint`, `NativeOnCreate`, renderer surface-created/changed/destroyed and draw callbacks, plus the Gamepad `NativeDispatchGenericMotionEvent`.
+- The exported `Java_com_ea_MassEffect_MassEffect_runEntryPoint` has value `0x00098e90`, the same as ELF `e_entry`. Its JNI signature and call role must be confirmed before invoking it.
+- `NativeOnSurfaceChanged` is present in this donor and must be accounted for in the window lifecycle.
+- `DT_NEEDED` includes the expected Android graphics/log libraries and legacy absolute NDK sysroot paths for libc/libm/libstdc++.
+
+The library size matches the reference size in the Linux ARM port's donor manifest. That manifest also gives reference SHA-256 `deb5d808c398e327edaebc765ac1abf9feaf3ecf1bc7252de02bb9146c4fb62a`; the first audit report did not calculate the library SHA-256. The updated audit tool now calculates and compares it. The same manifest describes `assets/EAMCore.ini` as 3,119 bytes with SHA-256 `d5b49184291c9a56928481380e19e8ead7f2df7b031201ffad52d8f374e05335`; the first audit did not search the APK for this file. Both checks remain pending until the updated audit is run.
+
+The APK's Android manifest was not parsed because neither `aapt` nor `apkanalyzer` was available. The filename and the package-specific asset path are not independent proof of version code/version name.
+
+### External assets archive
+
+- Archive size: 268,035,514 bytes.
+- 1,184 files; 553,718,782 uncompressed bytes.
+- 1,180 entries are under `published/`.
+- The visible archive root is `Android/data/com.ea.games.meinfiltrator_gamepad/`, with `published/` below it and Android download marker files alongside it.
+- No `EAMCore.ini` was found in this external ZIP. This does **not** prove the APK lacks it: the reference donor manifest separately searches the APK's `assets/*` entries for `assets/EAMCore.ini`.
+- At 1,180 files and 553,718,782 bytes, the archive exceeds the reference manifest's basic published-tree thresholds of 1,000 files and 254,000,000 bytes. Two specific published-file sizes still need checking with the updated audit.
+
+### Implementation implications
+
+- Keep the donor module path and ABI as `lib/armeabi/libMassEffect.so`; the inspected ELF matches android32's 32-bit ARM target.
+- Regenerate `tools/imports_needed.txt` and `source/imports.c` from this exact library using the pinned android32 `gen_imports.py`; do not hand-copy the 395-symbol list.
+- GL imports are handled separately by android32's GL resolver. The donor imports vendor-specific AMD, QCOM and NV extensions; verify what Mesa's `eglGetProcAddress` actually supplies and only add compatibility wrappers for confirmed missing functions.
+- Normalize the external archive's package-specific path into the port's canonical `assets/published/` tree.
+- Do not create a guessed `EAMCore.ini`. First check the APK's `assets/` entries and validate the file against the reference size/hash.
+- No library load, game initialization, rendering or Switch hardware test has been performed.
+
 
 ## 7. Immediate implementation decisions
 
