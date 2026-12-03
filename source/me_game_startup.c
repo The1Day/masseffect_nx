@@ -12,6 +12,8 @@
 #include "jni.h"
 #include "me_game_startup.h"
 
+void me_jni_bind_game_module(so_module *module);
+
 static uintptr_t me_require_export(so_module *module, const char *name) {
     uintptr_t address = so_try_find_addr_rx(module, name);
     if (!address)
@@ -20,6 +22,7 @@ static uintptr_t me_require_export(so_module *module, const char *name) {
 }
 
 void me_game_startup(so_module *module) {
+    me_jni_bind_game_module(module);
     if (!module || !g_jni_env || !g_jni_vm)
         fatal_error("Mass Effect EA startup requires an initialized JNI runtime");
 

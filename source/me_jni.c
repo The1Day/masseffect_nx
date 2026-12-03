@@ -17,11 +17,45 @@
 #include "dcr_path.h"
 #include "jni.h"
 #include "me_audio.h"
+#include "so_util.h"
 #include "util.h"
 
 typedef struct MeAssetFile {
     int fd;
 } MeAssetFile;
+
+static so_module *g_me_game_module;
+
+void me_jni_bind_game_module(so_module *module) {
+    g_me_game_module = module;
+}
+
+/*
+ * The game calls this Java static method from its frame startup path.
+ * The Android build normally forwards it to a separate native export. Some
+ * donor builds omit that export; in that case StartupNativeImpl has already
+ * been invoked by the adapter and we preserve the reference loader's no-op.
+ */
+static jvalue me_eaio_startup(JObj *self, const jvalue *args,
+                              const JMethod *method) {
+    (void)self; (void)method;
+    uintptr_t address = g_me_game_module
+        ? so_try_find_addr_rx(g_me_game_module, "Java_com_ea_EAIO_EAIO_Startup")
+        : 0;
+    if (!address) {
+        debugPrintf("[me/jni] EAIO.Startup: no separate native export; "
+                    "StartupNativeImpl was already called\\n");
+        return jv_none();
+    }
+
+    typedef void (*EaIoStartupFn)(void *env, void *clazz, void *asset_manager);
+    EaIoStartupFn startup = (EaIoStartupFn)address;
+    void *asset_manager = args ? args[0].l : NULL;
+    debugPrintf("[me/jni] forwarding EAIO.Startup to donor export\\n");
+    startup(g_jni_env, NULL, asset_manager);
+    jni_exception_report("EAIO.Startup");
+    return jv_none();
+}
 
 static void me_asset_file_finalize(JObj *self) {
     MeAssetFile *file = (MeAssetFile *)self->p;
@@ -315,6 +349,8 @@ const JMethodDef jni_method_defs[] = {
 
     {"com/ea/easp/EASPHandler", "setLogEnabled", "(Z)V",
      me_easp_set_log_enabled},
+    {"com/ea/EAIO/EAIO", "Startup",
+     "(Landroid/content/res/AssetManager;)V", me_eaio_startup},
 
     {"android/media/AudioTrack", "<init>", "(IIIIII)V", me_audio_track_ctor},
     {"android/media/AudioTrack", "getMinBufferSize", "(III)I", me_audio_track_min_buffer},
