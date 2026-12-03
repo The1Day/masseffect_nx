@@ -18,6 +18,8 @@
 #define PORT_SETUP_NOTE "Preparing Mass Effect: Infiltrator"
 
 #define RT_PAD_MAX_PLAYERS 1
-#define RT_GL_BLIT 1 /* planned software cursor for the touch-oriented menus */
+#define RT_SCREEN_W 640
+#define RT_SCREEN_H 480
+#define RT_GL_BLIT 0 /* this donor uses GLES2; the menu cursor is a GLES2 overlay */
 
 #endif /* MASSEFFECT_PORT_CONFIG_H */

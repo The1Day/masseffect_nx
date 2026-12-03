@@ -377,3 +377,9 @@ void me_input_reset(void) {
     g_last_lx = g_last_ly = g_last_rx = g_last_ry = 0.0f;
     g_prev_lx = g_prev_ly = g_prev_rx = g_prev_ry = 0.0f;
 }
+
+int me_input_cursor_position(float *x, float *y) {
+    if (x) *x = g_cursor_x;
+    if (y) *y = g_cursor_y;
+    return g_cursor_visible;
+}
