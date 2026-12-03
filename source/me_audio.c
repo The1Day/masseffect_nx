@@ -7,6 +7,7 @@
  * without putting blocking audio service calls on the game mixer thread.
  */
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <switch.h>
