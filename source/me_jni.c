@@ -224,7 +224,7 @@ static jvalue me_input_read(JObj *self, const jvalue *args,
         return jv_i(0);
 
     ssize_t n = read(file->fd, (uint8_t *)array->a.data + offset, (size_t)length);
-    return jv_i(n < 0 ? -1 : (jint)n);
+    return jv_i(n <= 0 ? -1 : (jint)n);
 }
 
 static jvalue me_input_skip(JObj *self, const jvalue *args,
@@ -233,12 +233,12 @@ static jvalue me_input_skip(JObj *self, const jvalue *args,
     MeAssetFile *file = self ? (MeAssetFile *)self->p : NULL;
     jlong amount = args ? args[0].j : 0;
     if (!file || file->fd < 0 || amount < 0)
-        return jv_j(0);
+        return jv_j(-1);
     off_t before = lseek(file->fd, 0, SEEK_CUR);
     if (before < 0)
-        return jv_j(0);
+        return jv_j(-1);
     off_t after = lseek(file->fd, (off_t)amount, SEEK_CUR);
-    return jv_j(after < 0 ? 0 : (jlong)(after - before));
+    return jv_j(after < 0 ? -1 : (jlong)(after - before));
 }
 
 static jvalue me_input_close(JObj *self, const jvalue *args,
