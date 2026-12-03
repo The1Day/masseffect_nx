@@ -90,8 +90,25 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     const char *bang = strstr(p, "!/");
     if (bang)
         p = bang + 2;
-    while (*p == '/')
-        p++;
+
+    /* Some EASP/AssetManager callers pass the Horizon absolute path back to
+     * Java (for example sdmc:/switch/masseffect_nx/assets/EASP/...). Strip the
+     * device prefix and our own game root before treating the remainder as an
+     * APK-relative asset name. The old code re-rooted the complete absolute
+     * path below assets/ and could never open these files.
+     */
+    if (!strncmp(p, "sdmc:", 5))
+        p += 5;
+    const char *game_root = me_engine_path(dcr_game_root());
+    size_t game_root_len = strlen(game_root);
+    if (!strncmp(p, game_root, game_root_len) &&
+        (p[game_root_len] == '/' || p[game_root_len] == '\0')) {
+        p += game_root_len;
+        while (*p == '/')
+            p++;
+    } else if (*p == '/') {
+        return 0;
+    }
 
     /* Android's external published tree is staged below assets/published/. */
     char external_prefix[192];
@@ -140,15 +157,34 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     return n > 0 && (size_t)n < cap;
 }
 
+static int me_asset_trace_worthy(const char *name) {
+    return name && (strstr(name, "resource_Android.cfg") ||
+                    strstr(name, "EASP.package") ||
+                    strstr(name, "EASP1.package") ||
+                    strstr(name, "TextStyles_android.css") ||
+                    strstr(name, "EurostileLTStd.ttf"));
+}
+
 static MeAssetFile *me_asset_open(const char *name) {
     char path[768];
     int fd = -1;
+    int trace_asset = me_asset_trace_worthy(name);
     if (me_asset_path(name, path, sizeof(path))) {
         fd = open(path, O_RDONLY);
+        if (trace_asset) {
+            static unsigned traced;
+            if (traced < 32) {
+                struct stat st;
+                long long size = fstat(fd, &st) == 0 ? (long long)st.st_size : -1;
+                debugPrintf("[me/assets] probe %s -> %s fd=%d size=%lld\\n",
+                            name, path, fd, size);
+                traced++;
+            }
+        }
         if (fd < 0)
-            debugPrintf("[me/assets] open failed: %s\n", path);
+            debugPrintf("[me/assets] open failed: %s\\n", path);
     } else {
-        debugPrintf("[me/assets] invalid asset name: %s\n", name ? name : "(null)");
+        debugPrintf("[me/assets] invalid asset name: %s\\n", name ? name : "(null)");
     }
 
     /* The donor's JNI layer cannot surface a normal Android IOException.
@@ -941,3 +977,4 @@ const char *const jni_class_supers[][2] = {
 const char *const jni_missing_classes[] = {
     NULL,
 };
+
