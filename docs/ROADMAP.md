@@ -43,14 +43,16 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Extract APK EAMCore.ini and the external published tree.
 - [x] Implement game-specific InputStream/AssetManager/AssetFileDescriptor JNI operations.
 - [x] Normalize relative and absolute Android external-storage asset paths to the staged published tree.
+- [x] Redirect Android `/system/fonts/*` requests to the game's Eurostile fallback font.
+- [x] Require the fallback font in the published-archive validation and setup sentinel checks.
 - [x] Provide one EAMIO writable root for all three storage getters, chosen by a write-probe.
 - [x] Implement AudioCore startup before NativeOnCreate.
 - [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
 - [x] Confirm EASP, EAThread, EAIO and EAMIO initialization completes on Switch.
-- [ ] Confirm game resource loading from the published tree.
-- [ ] Capture the first visible rendered game frame.
+- [ ] Confirm game resource loading from the published tree, including the system-font fallback.
+- [ ] Capture the first visible rendered game frame and reach the main menu.
 
-**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed in the hardware log; published-resource loading and a visible game frame are not yet confirmed.
+**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed. The latest Atmosphère dump was traced to the missing Android default font; `main` now redirects and validates the game-supplied Eurostile fallback. Hardware retest, published-resource loading and a visible game frame remain pending.
 
 ## M4 — Graphics, audio and controls
 
