@@ -9,6 +9,8 @@
 #include "error.h"
 #include "rt_boot.h"
 
+void me_compat_init(void);
+
 static const char *const k_game_libs[] = {
     "libMassEffect.so",
 };
@@ -29,6 +31,7 @@ const RtSetupPlan port_setup_plan = {
 int port_load(const char *apk) {
     /* Generic android32 setup extracts the selected library and classes.txt. */
     dcr_setup_from_apk(apk);
+    me_compat_init(); /* Bionic timezone globals, before any EA/JNI startup */
     return 0;
 }
 
