@@ -372,7 +372,7 @@ static JObj *me_storage_writable_dir(void) {
     JObj *expected = NULL;
     if (__atomic_compare_exchange_n(&g_me_writable_storage, &expected,
                                     candidate, 0,
-                                    __ATOMIC_RELEASE, __ATOMIC_ACQUIRE)) {
+                                    __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
         debugPrintf("[me/storage] common writable directory: %s\n", path);
         return jni_retain(candidate);
     }
