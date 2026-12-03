@@ -58,7 +58,7 @@ Use to compare the target's behavior on a newer Linux ARM environment and to und
 - [x] Inspect Linux Mass Effect startup and integration notes.
 - [ ] Inspect the exact uploaded APK and verify its ELF metadata/hash.
 - [ ] Inspect the exact uploaded assets archive and verify content paths.
-- [ ] Select and commit the initial android32 submodule revision.
+- [x] Select and commit the initial android32 submodule revision.
 - [ ] Build the generic runtime and launcher.
 
 ## Source revision log
@@ -66,7 +66,7 @@ Use to compare the target's behavior on a newer Linux ARM environment and to und
 | Component | Revision | Audit status |
 |---|---|---|
 | android32 current main | `4b5e470a494c529ae77cd490c88a91bfe28828f3` | Source inspected |
-| android32 Dead Space baseline | `50b352cfcf5979026789c25c85d058f55acb2b62` | Integration headers inspected |
+| android32 Dead Space baseline | `50b352cfcf5979026789c25c85d058f55acb2b62` | Pinned as runtime submodule |
 | Dead Space NX | `c04d636488bf0046141fbf3763272795d5cd3891` | Source files inspected |
 | Mass Effect Vita | `fdd0641b568a12712e82df2102d8235b27a4cfb2` | Selected source files inspected |
 | Mass Effect native ARM | `aab222fb38b44e5285483911b787712aade6e1b3` | README/main startup inspected |
