@@ -2,7 +2,7 @@
 
 ## Current state
 
-**M0: public source audit and external resource checks complete; native binary critical-region fingerprint pending. M1: generic 32-bit NSP build previously succeeded; latest build is in progress.** The runtime submodule, build scripts, port configuration and minimal adapter/config scaffold are in place.
+**M0: public source audit, external resources and native binary critical fingerprint verified. M1: generic 32-bit NSP build successful; NRO launcher awaits JPEG icon integration.** The runtime submodule, build scripts, port configuration and minimal adapter/config scaffold are in place.
 
 The user ran `tools/audit_donor.py` locally and supplied its output. The APK contains the expected ARM32 `lib/armeabi/libMassEffect.so`; the external archive contains 1,180 `published/` files. The updated audit tool now checks the reference SHA-256 of the native library, searches the APK itself for `EAMCore.ini`, and verifies two sentinel asset sizes. The game files remain local and are not committed.
 
@@ -23,12 +23,12 @@ The user ran `tools/audit_donor.py` locally and supplied its output. The APK con
 | Runtime config loader added | Done | `source/dcr_config.c` |
 | Generic 32-bit NSP compile/link | <b>Passed in CI</b> | [Run 47043418711](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711) |
 | CI build artifact | Produced | [Artifacts](https://github.com/The1Day/masseffect_nx/actions/runs/47043418711/artifacts) |
-| 64-bit NRO launcher build | Skipped | No `launcher/icon.jpg` yet |
+| 64-bit NRO launcher build | Pending | User supplied a WebP icon; android32 launcher expects `icon.jpg`; conversion/commit still required |
 | Import table | Placeholder only | `source/imports.c` has zero imports; regenerate from exact donor with pinned `gen_imports.py` |
 | Local donor ELF audit | Done (report) | ARM32 ELF, 395 undefined symbols, 750 exports; see `docs/SOURCE_AUDIT.md` |
 | APK package/version manifest | Pending | `aapt` / `apkanalyzer` were unavailable |
 | Native library whole-file SHA-256 | Different from listed hash | Size matches; the reference supports unknown hashes when the 43-region fingerprint matches |
-| Native library critical-region SHA-256 | Pending | Updated audit computes the 43 ordered regions; local rerun required |
+| Native library critical-region SHA-256 | Passed | Actual `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5` matches reference exactly |
 | `EAMCore.ini` inside APK | Passed | Exact reference size and SHA-256 |
 | External assets archive layout | Passed at structural/sentinel level | 1,180 files; both reference sentinel sizes match |
 | Original game library load | Not implemented | — |
@@ -90,3 +90,14 @@ The user ran `tools/audit_donor.py` locally and supplied its output. The APK con
 - `libMassEffect.so` has expected size but a different whole-file SHA-256 from the single reference build.
 - The reference validator includes a 43-region SHA-256 fallback for alternate binaries of the expected size/ELF identity. The audit utility now implements that exact ordered-region digest.
 - CI run [47053064291](https://github.com/The1Day/masseffect_nx/actions/runs/47053064291): audit utility validation passed; 32-bit NSP build and artifact upload succeeded. Launcher NRO was skipped because `launcher/icon.jpg` is still absent. Artifact ID `15693419314`.
+
+
+### 2026-12-03 — donor critical fingerprint confirmed
+
+- The updated local audit reports 43 critical regions.
+- Actual combined critical-region SHA-256: `14ff0a82e3c073dacb3578f8b1025045e470d9c846cf827db6a7ba110899f8e5`.
+- Reference combined critical-region SHA-256: identical.
+- Result: the native library passes the Linux ARM reference's donor validation (expected size + ARM ELF identity + matching critical fingerprint), even though the full-file SHA-256 differs.
+- This does not constitute a Switch load test or prove all imports/services are implemented.
+- The user supplied the launcher artwork as WebP. The pinned android32 launcher build expects `launcher/icon.jpg`; the icon must be converted without redesign before the NRO build can run.
+- CI run [47053064291](https://github.com/The1Day/masseffect_nx/actions/runs/47053064291) completed successfully for the 32-bit NSP; the separate launcher build was skipped while the JPEG icon was absent.
