@@ -84,6 +84,20 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     while (*p == '/')
         p++;
 
+    /* Android's external published tree is staged below assets/published/. */
+    char external_prefix[192];
+    snprintf(external_prefix, sizeof(external_prefix),
+             "Android/data/%s/", DCR_PKG_NAME);
+    if (!strncmp(p, external_prefix, strlen(external_prefix))) {
+        p += strlen(external_prefix);
+    } else {
+        char marker[192];
+        snprintf(marker, sizeof(marker), "/Android/data/%s/", DCR_PKG_NAME);
+        const char *external = strstr(p, marker);
+        if (external)
+            p = external + strlen(marker);
+    }
+
     if (!strncmp(p, "assets/", 7))
         p += 7;
 
@@ -291,6 +305,8 @@ static jvalue me_asset_list(JObj *self, const jvalue *args,
         return jv_l(NULL);
     }
 
+    /* Match the Android descriptor [Ljava/lang/String;, not Object[]. */
+    array->cls = jni_class("[Ljava/lang/String;");
     JObj **items = (JObj **)array->a.data;
     for (size_t i = 0; i < count; i++) {
         items[i] = jni_str(names[i]);
@@ -377,6 +393,17 @@ const JMethodDef jni_method_defs[] = {
     {"java/io/InputStream", "close", "()V", me_input_close},
     {"java/io/InputStream", "list", "(Ljava/lang/String;)[Ljava/lang/String;",
      me_asset_list},
+
+    /* Some engine paths use GetObjectClass(AssetManager) after getAssets(). */
+    {"android/content/res/AssetManager", "open",
+     "(Ljava/lang/String;)Ljava/io/InputStream;", me_input_open},
+    {"android/content/res/AssetManager", "open",
+     "(Ljava/lang/String;I)Ljava/io/InputStream;", me_input_open},
+    {"android/content/res/AssetManager", "openFd",
+     "(Ljava/lang/String;)Landroid/content/res/AssetFileDescriptor;", me_input_open_fd},
+    {"android/content/res/AssetManager", "list", "(Ljava/lang/String;)[Ljava/lang/String;",
+     me_asset_list},
+
     {"android/content/res/AssetFileDescriptor", "getLength", "()J",
      me_asset_fd_length},
 
