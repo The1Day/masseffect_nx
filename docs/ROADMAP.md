@@ -48,6 +48,9 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Implement `com/ea/games/Util.getPackage()`, `getContentPath()` and `getTotalMemory()`.
 - [x] Register EASP's separate `VirtualKeyboardAndroidDelegate` and its methods.
 - [x] Resolve EASP's `resource_Android.cfg` lookups to the file's actual APK asset path.
+- [x] Add port-owned Java shim names to the dex-derived `classes.txt` before JNI initialization.
+- [x] Normalize absolute Horizon paths returned through AssetManager to APK-relative asset names.
+- [x] Add one-shot probes for MainActivity and EASP/style/font asset opens.
 - [x] Provide one EAMIO writable root for all three storage getters, chosen by a write-probe.
 - [x] Implement AudioCore startup before NativeOnCreate.
 - [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
@@ -57,7 +60,7 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [ ] Confirm game resource loading from the published tree, including the system-font fallback.
 - [ ] Capture the first visible rendered game frame and reach the main menu.
 
-**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed. The previous FreeType default-font crash has a fallback path; the latest crash is now isolated to a null return from `FontServer::GetFont()` during text style selection. EASP helper/JNI and resource-config path fixes are in `main` and build successfully; hardware retest and visible rendering remain pending.
+**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed. The latest dump still shows a null return from `FontServer::GetFont()` in text-style selection. The preceding bad JNI method ID was traced to `MainActivity` being absent from the runtime's strict `classes.txt` allow-list; port-owned class registration and absolute AssetManager path normalization are now in `main` and pass CI. Hardware retest is pending.
 
 ## M4 — Graphics, audio and controls
 
