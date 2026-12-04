@@ -44,3 +44,6 @@ MASS-EFFECT-APK-1.0.58.apk
 
 # Local analysis output (share manually; do not commit the report)
 donor-audit.txt
+
+# Optional local-only launcher icon (use original artwork)
+/launcher/icon.jpg
