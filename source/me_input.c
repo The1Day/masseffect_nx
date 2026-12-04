@@ -60,7 +60,7 @@ typedef struct MeKeyMap {
 
 /*
  * Nintendo face positions -> the actual Android codes the donor handles:
- * B (bottom) accepts, A (right) backs/melees, X (top) cloaks, Y (left) uses
+ * A (right) confirms, B (bottom) cancels, X (top) cloaks, Y (left) uses
  * biotics. L2/R2 share L1/R1 because the donor's trigger-only keycodes are
  * not mapped to gameplay actions.
  */
@@ -69,8 +69,8 @@ static const MeKeyMap k_key_map[] = {
     {HidNpadButton_Down, KEY_DPAD_DOWN},
     {HidNpadButton_Left, KEY_DPAD_LEFT},
     {HidNpadButton_Right, KEY_DPAD_RIGHT},
-    {HidNpadButton_B, KEY_BUTTON_A},
-    {HidNpadButton_A, KEY_BUTTON_B},
+    {HidNpadButton_A, KEY_BUTTON_A},
+    {HidNpadButton_B, KEY_BUTTON_B},
     {HidNpadButton_X, KEY_B},
     {HidNpadButton_Y, KEY_Y},
     {HidNpadButton_L | HidNpadButton_ZL, KEY_L1},
@@ -213,14 +213,14 @@ static void me_dispatch_button_changes(u64 raw_buttons) {
         g_cursor_dy = (raw_buttons & HidNpadButton_Down) ? 1 :
                       (raw_buttons & HidNpadButton_Up) ? -1 : 0;
 
-        /* In menu mode d-pad and B belong to the pointer, not keyboard focus. */
+        /* In menu mode d-pad and A belong to the pointer, not keyboard focus. */
         logical_buttons &= ~dpad;
-        logical_buttons &= ~HidNpadButton_B;
-        if ((raw_changed & HidNpadButton_B) &&
-            (raw_buttons & HidNpadButton_B))
+        logical_buttons &= ~HidNpadButton_A;
+        if ((raw_changed & HidNpadButton_A) &&
+            (raw_buttons & HidNpadButton_A))
             me_cursor_tap(1);
-        else if ((raw_changed & HidNpadButton_B) &&
-                 !(raw_buttons & HidNpadButton_B))
+        else if ((raw_changed & HidNpadButton_A) &&
+                 !(raw_buttons & HidNpadButton_A))
             me_cursor_tap(0);
     } else {
         g_cursor_dx = 0;
@@ -315,7 +315,7 @@ void me_input_init(so_module *module) {
     g_cursor_x = (float)width * 0.5f;
     g_cursor_y = (float)height * 0.5f;
 
-    debugPrintf("[me/input] Nintendo face layout: B=accept, A=back; "
+    debugPrintf("[me/input] Nintendo face layout: A=accept, B=back; "
                 "X=cloak, Y=biotic; ZL/L=cover, ZR/R=fire\n");
     debugPrintf("[me/input] Gamepad motion and touchscreen menu pointer callbacks bound\n");
 }
@@ -357,7 +357,8 @@ void me_input_poll(void) {
     me_dispatch_button_changes(buttons);
 
     const float lx = me_axis_curve(sticks[0], 0.13f, 0.992f);
-    const float ly = me_axis_curve(sticks[1], 0.13f, 0.992f);
+    /* Switch HID reports positive Y downward; the donor expects forward/up negative. */
+    const float ly = -me_axis_curve(sticks[1], 0.13f, 0.992f);
     const float rx = me_axis_curve(sticks[2], 0.12f, 1.0f);
     const float ry = me_axis_curve(sticks[3], 0.12f, 1.0f);
 
