@@ -127,6 +127,13 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     if (!strncmp(p, "assets/", 7))
         p += 7;
 
+    /* Serve the generated Switch-compatible stylesheet instead of the APK
+     * file. It keeps the original @font filenames (which are redirected at
+     * the filesystem boundary) but requests their actual TTF family name.
+     */
+    if (!strcmp(p, "EASP/TextStyles_android.css"))
+        p = "EASP/TextStyles_switch.css";
+
     /* EASP's Android resource loader probes resource_Android.cfg under
      * WinSet/Package/ and WinSet/Package/Android/, but the APK stores the
      * configuration one level above, at EASP/WinSet/resource_Android.cfg.
@@ -753,6 +760,11 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
         int n = snprintf(out, cap,
                          "%s/assets/published/fonts/EurostileLTStd.ttf", root);
         if (n > 0 && (size_t)n < cap) {
+            static unsigned font_redirects;
+            if (font_redirects < 16) {
+                debugPrintf("[me/font] Android font %s -> %s\\n", real, out);
+                font_redirects++;
+            }
             return out;
         }
         return real;
