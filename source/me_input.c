@@ -335,10 +335,6 @@ void me_input_init(so_module *module) {
     g_active_pad = NULL;
     g_previous_raw_buttons = 0;
     g_previous_logical_buttons = 0;
-    if (g_touch_down) {
-        me_dispatch_pointer(POINTER_UP);
-        g_touch_down = 0;
-    }
     g_last_lx = g_last_ly = g_last_rx = g_last_ry = 0.0f;
     g_prev_lx = g_prev_ly = g_prev_rx = g_prev_ry = 0.0f;
     g_cursor_visible = 1;
@@ -356,7 +352,7 @@ void me_input_init(so_module *module) {
 
     debugPrintf("[me/input] Nintendo face layout: A=accept, B=back; "
                 "X=cloak, Y=biotic; ZL/L=cover, ZR/R=fire\n");
-    debugPrintf("[me/input] Gamepad motion and touchscreen menu pointer callbacks bound\n");
+    debugPrintf("[me/input] Gamepad motion, virtual menu pointer and native touchscreen bound\n");
 }
 
 void me_input_poll(void) {
@@ -412,6 +408,10 @@ void me_input_reset(void) {
         me_dispatch_motion(0.0f, 0.0f, 0.0f, 0.0f);
     }
     me_cursor_hide();
+    if (g_touch_down) {
+        me_dispatch_pointer(POINTER_UP);
+        g_touch_down = 0;
+    }
     g_active_pad = NULL;
     g_previous_raw_buttons = 0;
     g_previous_logical_buttons = 0;
