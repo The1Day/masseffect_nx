@@ -4,19 +4,20 @@ Updated: 2026-12-04
 
 ## Current state
 
-**Both Switch build targets compile and link in CI.** The adapter contains game-specific bootstrap, JNI/EA startup, external asset access, AudioTrack, GLES2 rendering, Switch input and a native frame loop.
+**The last verified CI baseline builds both Switch targets, and the first physical-Switch launch is confirmed.** The game has not yet reached a verified menu. The latest hardware dump predates the Droid Sans source changes and still reports a Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`: the `FontServer::GetFont()` call returns `NULL`, and the following instruction dereferences that result.
 
-**A first physical-Switch launch is confirmed, but the game has not yet reached a verified menu.** The earlier Data Abort at donor offset `0x5F81E4` in FreeType came from requesting Android's missing `/system/fonts/DroidSans.ttf`; the port redirects Android system-font paths to the shipped Eurostile TTF.
+The earlier FreeType crash at donor offset `0x5F81E4` was traced to the missing Android font `/system/fonts/DroidSans.ttf`. The new implementation replaces the Eurostile workaround with the actual Droid Sans family from `jenskutilek/free-fonts`:
+- `DroidSans.ttf` — 190,044 bytes; internal family `Droid Sans`, subfamily `Regular`.
+- `DroidSans-Bold.ttf` — 191,032 bytes; internal family `Droid Sans`, subfamily `Bold`.
+- `DroidSansFallback.ttf` — 3,081,908 bytes; internal family `Droid Sans Fallback`, subfamily `Regular`.
 
-The latest hardware dump still reports a Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`. The preceding call through the typesetter's font interface returns `NULL`, and the next instruction dereferences it. This remains the active game-level crash.
+The launcher NRO carries these files in ROMFS. Setup copies them to `assets/system_fonts/`, which is outside `assets/published/` and therefore survives replacement of the user's published archive. Setup validates the exact file sizes and CRCs. The Apache 2.0 license and font attribution are also carried in the NRO and installed under `licenses/DroidSans/`.
 
-The APK's `TextStyles_android.css` requests the Droid Sans families, while the published tree supplies `EurostileLTStd.ttf` with internal family name `Eurostile LT Std`. The `debug(10).log` confirms that the 18-selector Switch sidecar is generated, is served in place of the original stylesheet, and that EASP opens the config and both EASP packages. Thus the CSS-sidecar path fix is active on hardware, but the `FontServer::GetFont()` crash remains.
+`port_path_fixup()` now maps `/system/fonts/` to the real `assets/system_fonts/` directory and preserves the requested filename for individual file opens. The original APK `TextStyles_android.css` is served unchanged: the previous generated `TextStyles_switch.css` sidecar and Droid Sans-to-Eurostile selector rewrite have been removed.
 
-The same log contains six path redirects for `/system/fonts/` with no filename. `port_path_fixup()` previously matched any string containing `/system/fonts/` and redirected it to `EurostileLTStd.ttf`, regardless of whether the caller requested a directory or a file. In android32, `b_opendir()` also calls `dcr_translate_path()`, so a directory enumeration was being redirected to a regular file and `opendir()` would fail with `ENOTDIR`. The current `main` fix distinguishes the directory from individual font files: `/system/fonts/` maps to the actual `assets/published/fonts` directory, while file requests map to Eurostile. A strong `dcr_path_traced()` override also enables `b_open()`/`b_fopen()` to report successful file opens. This latest fix is committed but still needs a cross-build and a new hardware run.
+**The Droid Sans implementation is source-level only at this point.** It still needs a CI build, a new console launch, confirmation that the directory and all three font files open successfully, and confirmation that EAText registers a usable face. Do not treat the previous hardware log or CI #130 as validation of this change.
 
-The five `bad method ID 0x0` warnings in the latest log remain unresolved. The supplied APK DEX does contain `com/ea/blast/MainActivity`, so the earlier hypothesis that those warnings were caused by that class being absent is withdrawn. The port still appends any port-owned shim classes missing from the DEX-derived `classes.txt`, but the exact JNI class/method associated with the five warnings has not been established.
-
-The hardware log confirms successful opens of `TextStyles_android.css`, `resource_Android.cfg`, `EASP.package` and `EASP1.package`. Absolute Horizon paths passed through AssetManager are now normalized to the extracted APK assets tree.
+The five `bad method ID 0x0` warnings in the previous log remain unresolved. The APK DEX contains `com/ea/blast/MainActivity`; the exact JNI class/method associated with those warnings has not been identified.
 
 ## Latest successful build baseline
 
@@ -31,7 +32,7 @@ The hardware log confirms successful opens of `TextStyles_android.css`, `resourc
 | Payload | `masseffect_nx.nsp` — 32-bit |
 | Launcher | `launcher/masseffect_nx.nro` — 64-bit |
 
-CI #130 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. It includes the EASP font-family sidecar and system-font redirect diagnostics, but predates the latest directory-versus-file path correction.
+CI #130 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. It belongs to the old Eurostile-sidecar implementation and predates the Droid Sans import; it is not a build or test of the current font branch.
 
 ## Implemented and build-verified
 
@@ -41,11 +42,12 @@ CI #130 completed the donor audit and import checks, libnx32 and Mesa32 setup, 3
 | Donor load path | `so_load`, relocation, import resolution, finalize, constructors, JNI_OnLoad | Hardware log confirms ELF load/relocation, constructors and JNI_OnLoad returned |
 | Imports | 218/218 non-GL imports bound; 177 GL imports delegated to GL layer | CI `gen_imports.py --check` passes |
 | JNI / EA startup | JNI core, EASP, EAThread, EAIO, EAMIO; shared writable EAMIO path selected by a real write probe | Hardware log confirms JNI startup and all four EA subsystem calls completed; newly registered sensor/touch/keyboard callbacks await runtime retest |
-| External data | APK EAMCore extraction, external published ZIP extraction, relative/absolute Android path normalization, Eurostile fallback font sentinel | Earlier setup run confirms published tree; fallback-font check awaits new build/hardware retest |
+| External data | APK EAMCore extraction, external published ZIP extraction, relative/absolute Android path normalization | Earlier setup run confirms published tree; game resource loading remains to be retested |
+| System fonts | Launcher-ROMFS delivery of Droid Sans Regular/Bold/Fallback; setup install to `assets/system_fonts/`; filename-preserving Android path bridge; size/CRC checks | Source implementation only; current branch still needs CI and physical-Switch verification |
 | Asset JNI | InputStream, AssetManager, AssetFileDescriptor operations | Compiles; game resource access not device-tested |
 | Audio | AudioTrack JNI, PCM16 ring, 44.1 → 48 kHz resampling, audout pump, AudioCore init | Compiles; no Switch playback test |
 | Graphics | EGL window surface and GLES2 context; frame present; GLES2 cursor overlay | Hardware log confirms EGL context and one successful eglSwapBuffers; visible game content is unverified |
-| Input | Switch keys, Gamepad generic-motion, d-pad touchscreen cursor, focus reset | Compiles; no physical input test |
+| Input | Nintendo face-button layout, inverted left-stick Y, Gamepad generic-motion, controller virtual cursor and native Switch touchscreen pointer events | Source updated; CI build and physical input retest pending |
 | Frame lifecycle | NativeOnCreate, NativeOnSurfaceCreated, NativeOnSurfaceChanged and applet frame-loop entry | Hardware log confirms lifecycle callbacks and frame-loop entry; rendered game frame/menu remain unverified |
 
 ## Donor and asset audit evidence
@@ -66,13 +68,14 @@ The local report does not prove a full manifest/version match, successful import
 
 ## Known runtime blockers / unverified work
 
-1. **System-font directory enumeration:** build the latest `main` source and confirm `/system/fonts/` maps to `assets/published/fonts/` as a directory, not to a TTF file. Expect `[me/font] Android font directory ...` in the log.
-2. **Actual TTF file opens:** confirm `b_open()`/`b_fopen()` logs a successful open for `/system/fonts/DroidSans.ttf` and that the resolved path is `assets/published/fonts/EurostileLTStd.ttf`.
-3. **FontServer:** check whether `FontServer::GetFont()` still returns `NULL` in `Typesetter::UpdateFontSelection()` after directory enumeration works.
-4. **JNI bad method IDs:** the five `bad method ID 0x0` messages remain unexplained. Determine the exact class/name/signature requested by the JNI caller; do not assume they are from `MainActivity`.
-5. **First visible frame:** verify a non-black rendered game frame and main menu.
-6. **Published assets:** confirm the game resource manager reads the expected `published/` root.
-7. **Input/audio/gameplay:** test controls, audio, first mission, saves, pause/resume and longer sessions.
+1. **Launcher ROMFS packaging:** build the launcher and confirm the NRO contains the three binary TTFs, the Apache 2.0 license and the attribution notice. The fallback TTF is stored as fixed-size Base64 parts in source and decoded during the launcher build.
+2. **Setup installation:** confirm the first-run setup copies all three files into `assets/system_fonts/`, keeps licenses under `licenses/DroidSans/`, and logs the expected sizes and CRCs.
+3. **Android directory enumeration:** confirm `/system/fonts/` maps to `assets/system_fonts/` as a directory, not to a regular file. The `[path]` and `[me/font]` log lines should show the translated directory.
+4. **Actual font opens:** confirm the Android file requests for `DroidSans.ttf`, `DroidSans-Bold.ttf` and `DroidSansFallback.ttf` resolve to matching files with the expected byte sizes.
+5. **FontServer:** check whether `FontServer::GetFont()` still returns `NULL` in `Typesetter::UpdateFontSelection()` after the correct files are opened and enumerated.
+6. **JNI bad method IDs:** the five `bad method ID 0x0` messages remain unexplained. Determine the exact class/name/signature requested by the JNI caller; do not assume they are from `MainActivity`.
+7. **First visible frame:** verify a non-black rendered game frame and main menu.
+8. **Published assets, input/audio/gameplay:** test resource reads, controls, audio, first mission, saves, pause/resume and longer sessions.
 
 ## Runtime test procedure
 

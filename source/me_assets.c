@@ -70,109 +70,6 @@ static int me_safe_zip_relative(const char *path) {
     return 1;
 }
 
-static void me_prepare_easp_text_styles(void) {
-    char source_path[512], output_path[512], temp_path[544];
-    rt_root_path(source_path, sizeof(source_path),
-                 "assets/EASP/TextStyles_android.css");
-    rt_root_path(output_path, sizeof(output_path),
-                 "assets/EASP/TextStyles_switch.css");
-
-    long source_size = rt_file_size(source_path);
-    if (source_size <= 0 || source_size > 65536)
-        fatal_error("EASP TextStyles_android.css is missing or has an invalid size.");
-
-    FILE *in = fopen(source_path, "rb");
-    if (!in)
-        fatal_error("Could not read EASP TextStyles_android.css.");
-    char *source = (char *)malloc((size_t)source_size + 1);
-    if (!source) {
-        fclose(in);
-        fatal_error("Out of memory preparing EASP text styles.");
-    }
-    size_t got = fread(source, 1, (size_t)source_size, in);
-    int read_error = ferror(in);
-    fclose(in);
-    if (got != (size_t)source_size || read_error) {
-        free(source);
-        fatal_error("Could not read the complete EASP text style sheet.");
-    }
-    source[source_size] = '\0';
-
-    /* The APK CSS requests Android's Droid Sans families, but this title's
-     * published tree supplies EurostileLTStd.ttf instead. The Switch path
-     * redirect makes that file readable under the Android font filenames;
-     * align the CSS family selector with the TTF's actual name-table family
-     * ("Eurostile LT Std") so FontServer::GetFont can resolve the face.
-     * Keep the original APK asset untouched and serve this sidecar instead.
-     */
-    static const char from[] =
-        "font-family:\"Droid Sans\", \"Droid Sans Fallback\";";
-    static const char to[] = "font-family:\"Eurostile LT Std\";";
-    const size_t from_len = sizeof(from) - 1;
-    const size_t to_len = sizeof(to) - 1;
-    char *output = (char *)malloc((size_t)source_size + 1);
-    if (!output) {
-        free(source);
-        fatal_error("Out of memory rewriting EASP text styles.");
-    }
-
-    size_t src = 0, dst = 0;
-    unsigned replacements = 0;
-    while (src < (size_t)source_size) {
-        if (src + from_len <= (size_t)source_size &&
-            !memcmp(source + src, from, from_len)) {
-            memcpy(output + dst, to, to_len);
-            dst += to_len;
-            src += from_len;
-            replacements++;
-        } else {
-            output[dst++] = source[src++];
-        }
-    }
-    output[dst] = '\0';
-    free(source);
-
-    if (!replacements) {
-        free(output);
-        fatal_error("EASP text styles do not contain the expected Droid Sans family declarations.");
-    }
-
-    mz_uint32 output_crc = (mz_uint32)mz_crc32(0, (const unsigned char *)output,
-                                                (mz_uint)dst);
-    if (rt_file_size(output_path) == (long)dst &&
-        rt_crc_of_file(output_path) == (unsigned long)output_crc) {
-        free(output);
-        return;
-    }
-
-    int n = snprintf(temp_path, sizeof(temp_path), "%s.part", output_path);
-    if (n <= 0 || (size_t)n >= sizeof(temp_path)) {
-        free(output);
-        fatal_error("EASP text style sidecar path is too long.");
-    }
-    FILE *out = fopen(temp_path, "wb");
-    if (!out) {
-        free(output);
-        fatal_error("Could not create the Switch EASP text style sidecar.");
-    }
-    int ok = fwrite(output, 1, dst, out) == dst;
-    if (fclose(out) != 0)
-        ok = 0;
-    free(output);
-    if (!ok) {
-        unlink(temp_path);
-        fatal_error("Could not write the Switch EASP text style sidecar.");
-    }
-    unlink(output_path);
-    if (rename(temp_path, output_path) != 0) {
-        unlink(temp_path);
-        fatal_error("Could not install the Switch EASP text style sidecar.");
-    }
-
-    debugPrintf("[me/font] prepared Switch EASP styles: %u Droid Sans family selectors -> Eurostile LT Std\n",
-                replacements);
-}
-
 static int me_check_published_sentinels(void) {
     char path[512];
     rt_root_path(path, sizeof(path), "assets/published/data/level_index.prefabs.sb");
@@ -183,12 +80,89 @@ static int me_check_published_sentinels(void) {
     if (rt_file_size(path) != 28029)
         return 0;
 
-    /* The Android shell's CreateDefaultFont() path is redirected to this
-     * game-supplied fallback on Switch. Keep it in the sentinel set so a
-     * damaged/incomplete published tree cannot pass the setup fast path. */
-    rt_root_path(path, sizeof(path),
-                 "assets/published/fonts/EurostileLTStd.ttf");
-    return rt_file_size(path) == 82112;
+    return 1;
+}
+
+
+/* The system-font files are bundled by the 64-bit launcher in its ROMFS.
+ * They are copied out of that NRO during setup, not out of assets.zip:
+ * me_extract_published() replaces the entire published/ directory, while
+ * these are port-owned Android compatibility resources.
+ */
+typedef struct MeSystemFont {
+    const char *romfs_name;
+    const char *relative_path;
+    const char *stamp_key;
+    long expected_size;
+    unsigned long expected_crc;
+    int progress_start;
+    int progress_end;
+} MeSystemFont;
+
+static const MeSystemFont k_me_system_fonts[] = {
+    { "me_DroidSans.ttf", "assets/system_fonts/DroidSans.ttf",
+      "fontreg", 190044, 0xcf975d1cul, 930, 944 },
+    { "me_DroidSans-Bold.ttf", "assets/system_fonts/DroidSans-Bold.ttf",
+      "fontbold", 191032, 0x43f03845ul, 944, 958 },
+    { "me_DroidSansFallback.ttf", "assets/system_fonts/DroidSansFallback.ttf",
+      "fontfallback", 3081908, 0x59275d03ul, 958, 980 },
+};
+
+static int me_system_font_matches(const MeSystemFont *font) {
+    char path[512];
+    rt_root_path(path, sizeof(path), font->relative_path);
+    return rt_file_size(path) == font->expected_size &&
+           rt_crc_of_file(path) == font->expected_crc;
+}
+
+void me_install_system_fonts(RtSetupCtx *ctx) {
+    (void)ctx;
+    for (unsigned i = 0; i < sizeof(k_me_system_fonts) / sizeof(k_me_system_fonts[0]); i++) {
+        const MeSystemFont *font = &k_me_system_fonts[i];
+        int result = rt_setup_copy_from_nro(
+            font->romfs_name, font->relative_path, font->stamp_key,
+            "Installing Droid Sans system fonts",
+            font->progress_start, font->progress_end);
+        if (result <= 0)
+            fatal_error("Could not copy %s from the launcher NRO (result=%d). "
+                        "Rebuild and reinstall launcher/masseffect_nx.nro.",
+                        font->romfs_name, result);
+
+        /* The runtime stamp is keyed by NRO build and file size. Verify the
+         * actual bytes too, and force a fresh copy if a same-size file was
+         * damaged or an older launcher left an incompatible copy behind.
+         */
+        if (!me_system_font_matches(font)) {
+            debugPrintf("[me/font] %s failed size/CRC check; forcing a fresh NRO copy\n",
+                        font->relative_path);
+            result = rt_setup_copy_from_nro(font->romfs_name, font->relative_path,
+                                            "", NULL, 0, 0);
+            if (result <= 0 || !me_system_font_matches(font))
+                fatal_error("Installed Droid Sans font failed validation: %s",
+                            font->relative_path);
+        }
+
+        debugPrintf("[me/font] installed %s (%ld bytes, crc=%08lx)\n",
+                    font->relative_path, font->expected_size, font->expected_crc);
+    }
+
+    int license_result = rt_setup_copy_from_nro(
+        "me_DroidSans_LICENSE.txt", "licenses/DroidSans/LICENSE.txt",
+        "fontlicense", "Installing Droid Sans license", 980, 990);
+    if (license_result <= 0)
+        fatal_error("Could not install the Droid Sans Apache-2.0 license from the launcher NRO.");
+
+    int notice_result = rt_setup_copy_from_nro(
+        "me_DroidSans_NOTICE.md", "licenses/DroidSans/NOTICE.md",
+        "fontnotice", "Installing Droid Sans notices", 990, 1000);
+    if (notice_result <= 0)
+        fatal_error("Could not install the Droid Sans attribution notice from the launcher NRO.");
+
+    char license_path[512], notice_path[512];
+    rt_root_path(license_path, sizeof(license_path), "licenses/DroidSans/LICENSE.txt");
+    rt_root_path(notice_path, sizeof(notice_path), "licenses/DroidSans/NOTICE.md");
+    if (rt_file_size(license_path) <= 0 || rt_file_size(notice_path) <= 0)
+        fatal_error("Droid Sans license/notice files are missing after installation.");
 }
 
 /* The APK's dex class list describes Java classes that exist on Android.
@@ -334,7 +308,6 @@ void me_extract_apk_assets(RtSetupCtx *ctx) {
     if (!needs_extract) {
         debugPrintf("[me] APK assets/ tree already matches (%u files)\n",
                     (unsigned)asset_count);
-        me_prepare_easp_text_styles();
         return;
     }
 
@@ -368,7 +341,6 @@ void me_extract_apk_assets(RtSetupCtx *ctx) {
                        (unsigned long)total_bytes);
     debugPrintf("[me] extracted APK assets/ (%u files, %llu MB)\n",
                 (unsigned)done, (unsigned long long)(total_bytes >> 20));
-    me_prepare_easp_text_styles();
 }
 
 void me_extract_published(RtSetupCtx *ctx) {
@@ -403,7 +375,7 @@ void me_extract_published(RtSetupCtx *ctx) {
     const mz_uint count = mz_zip_reader_get_num_files(&zip);
     mz_uint published_count = 0;
     uint64_t published_bytes = 0;
-    int have_level_index = 0, have_weapons = 0, have_eurostile = 0;
+    int have_level_index = 0, have_weapons = 0;
 
     for (mz_uint i = 0; i < count; i++) {
         mz_zip_archive_file_stat info;
@@ -427,19 +399,16 @@ void me_extract_published(RtSetupCtx *ctx) {
             have_level_index = 1;
         if (!strcmp(relative, "data/weapons.prefabs.sb") && info.m_uncomp_size == 28029)
             have_weapons = 1;
-        if (!strcmp(relative, "fonts/EurostileLTStd.ttf") && info.m_uncomp_size == 82112)
-            have_eurostile = 1;
     }
 
     if (published_count < ME_PUBLISHED_MIN_FILES ||
         published_bytes < ME_PUBLISHED_MIN_BYTES ||
-        !have_level_index || !have_weapons || !have_eurostile) {
+        !have_level_index || !have_weapons) {
         mz_zip_reader_end(&zip);
         fatal_error("%s does not contain the expected Mass Effect Gamepad published/ data "
-                    "(files=%u, bytes=%llu, level_index=%d, weapons=%d, eurostile=%d).",
+                    "(files=%u, bytes=%llu, level_index=%d, weapons=%d).",
                     ME_ASSETS_ZIP, (unsigned)published_count,
-                    (unsigned long long)published_bytes, have_level_index, have_weapons,
-                    have_eurostile);
+                    (unsigned long long)published_bytes, have_level_index, have_weapons);
     }
 
     struct statvfs space;
