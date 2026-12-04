@@ -10,7 +10,9 @@ Updated: 2026-12-04
 
 The latest hardware dump still reports a Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`. The preceding call through the typesetter's font interface returns `NULL`, and the next instruction dereferences it. This remains the active game-level crash.
 
-The APK's actual `TextStyles_android.css` declares the `Droid Sans` and `Droid Sans Fallback` families. The APK has no TTF assets, while the supplied published tree contains `EurostileLTStd.ttf`, whose internal family name is `Eurostile LT Std`. Redirecting the Android font paths made that TTF readable but did not change the family names requested by the stylesheet. The current `main` source now creates a Switch stylesheet sidecar that maps the 18 Droid Sans family selectors to `Eurostile LT Std`, serves that sidecar for EASP's original stylesheet request, and logs font-path redirects. This source change has not yet been built by CI or retested on hardware.
+The APK's `TextStyles_android.css` requests the Droid Sans families, while the published tree supplies `EurostileLTStd.ttf` with internal family name `Eurostile LT Std`. The `debug(10).log` confirms that the 18-selector Switch sidecar is generated, is served in place of the original stylesheet, and that EASP opens the config and both EASP packages. Thus the CSS-sidecar path fix is active on hardware, but the `FontServer::GetFont()` crash remains.
+
+The same log contains six path redirects for `/system/fonts/` with no filename. `port_path_fixup()` previously matched any string containing `/system/fonts/` and redirected it to `EurostileLTStd.ttf`, regardless of whether the caller requested a directory or a file. In android32, `b_opendir()` also calls `dcr_translate_path()`, so a directory enumeration was being redirected to a regular file and `opendir()` would fail with `ENOTDIR`. The current `main` fix distinguishes the directory from individual font files: `/system/fonts/` maps to the actual `assets/published/fonts` directory, while file requests map to Eurostile. A strong `dcr_path_traced()` override also enables `b_open()`/`b_fopen()` to report successful file opens. This latest fix is committed but still needs a cross-build and a new hardware run.
 
 The five `bad method ID 0x0` warnings in the latest log remain unresolved. The supplied APK DEX does contain `com/ea/blast/MainActivity`, so the earlier hypothesis that those warnings were caused by that class being absent is withdrawn. The port still appends any port-owned shim classes missing from the DEX-derived `classes.txt`, but the exact JNI class/method associated with the five warnings has not been established.
 
@@ -20,16 +22,16 @@ The hardware log confirms successful opens of `TextStyles_android.css`, `resourc
 
 | Item | Value |
 |---|---|
-| Main commit | `cd5d7b2ebd7f474f61138973797d02e8bd7b4c50` |
-| Workflow | [GitHub Actions #122](https://github.com/The1Day/masseffect_nx/actions/runs/47233180660) |
+| Main commit | `502a13ddb7fd7096ac78789b1017849d0dd35b52` |
+| Workflow | [GitHub Actions #130](https://github.com/The1Day/masseffect_nx/actions/runs/47239525659) |
 | Conclusion | Success |
-| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47233180660/artifacts) |
-| Artifact ID | `15786399440` |
-| Artifact size | 6,507,560 bytes |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47239525659/artifacts) |
+| Artifact ID | `15791012042` |
+| Artifact size | 6,509,710 bytes |
 | Payload | `masseffect_nx.nsp` — 32-bit |
 | Launcher | `launcher/masseffect_nx.nro` — 64-bit |
 
-CI #122 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. It predates the current EASP CSS family remapping and system-font redirect diagnostics; the current `main` head still needs a fresh cross-build.
+CI #130 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. It includes the EASP font-family sidecar and system-font redirect diagnostics, but predates the latest directory-versus-file path correction.
 
 ## Implemented and build-verified
 
@@ -64,12 +66,13 @@ The local report does not prove a full manifest/version match, successful import
 
 ## Known runtime blockers / unverified work
 
-1. **EASP font-family mapping:** build the latest `main` source and verify setup creates `assets/EASP/TextStyles_switch.css`; the AssetManager log should show EASP's request for `TextStyles_android.css` resolving to that sidecar.
-2. **System-font requests:** verify the log shows `/system/fonts/DroidSans*.ttf` paths redirected to `EurostileLTStd.ttf` and that `FontServer::GetFont()` no longer returns `NULL`.
-3. **JNI bad method IDs:** the five `bad method ID 0x0` messages remain unexplained. Determine the exact class/name/signature requested by the JNI caller; do not assume they are from `MainActivity`.
-4. **First visible frame:** verify a non-black rendered game frame and main menu.
-5. **Published assets:** confirm the game resource manager reads the expected `published/` root.
-6. **Input/audio/gameplay:** test controls, audio, first mission, saves, pause/resume and longer sessions.
+1. **System-font directory enumeration:** build the latest `main` source and confirm `/system/fonts/` maps to `assets/published/fonts/` as a directory, not to a TTF file. Expect `[me/font] Android font directory ...` in the log.
+2. **Actual TTF file opens:** confirm `b_open()`/`b_fopen()` logs a successful open for `/system/fonts/DroidSans.ttf` and that the resolved path is `assets/published/fonts/EurostileLTStd.ttf`.
+3. **FontServer:** check whether `FontServer::GetFont()` still returns `NULL` in `Typesetter::UpdateFontSelection()` after directory enumeration works.
+4. **JNI bad method IDs:** the five `bad method ID 0x0` messages remain unexplained. Determine the exact class/name/signature requested by the JNI caller; do not assume they are from `MainActivity`.
+5. **First visible frame:** verify a non-black rendered game frame and main menu.
+6. **Published assets:** confirm the game resource manager reads the expected `published/` root.
+7. **Input/audio/gameplay:** test controls, audio, first mission, saves, pause/resume and longer sessions.
 
 ## Runtime test procedure
 
