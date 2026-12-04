@@ -129,6 +129,8 @@ static void me_dispatch_pointer(int raw_event) {
                   MODULE_TOUCHSCREEN, POINTER_ID, g_cursor_x, g_cursor_y);
 }
 
+static void me_cursor_hide(void);
+
 static void me_touch_poll(void) {
     HidTouchScreenState state = {0};
     const size_t samples = hidGetTouchScreenStates(&state, 1);
