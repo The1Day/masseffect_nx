@@ -4,7 +4,7 @@ Independent homebrew porting project targeting **Mass Effect: Infiltrator, Andro
 
 The port reuses the shared **android32** runtime for Horizon OS. This repository contains the game-specific loader adapter, JNI/EA startup, external asset handling, AudioTrack bridge, GLES2 renderer, Switch controller input and frame loop.
 
-> **Current status:** the port loads its ARM32 module, completes JNI/EA startup, creates the EGL surface and enters the frame loop on Switch. The previous FreeType crash was addressed with the game's Eurostile fallback. The latest hardware dump still stops at `EA::Text::Typesetter::UpdateFontSelection()` because `FontServer::GetFont()` returns `NULL`. Analysis also traced `bad method ID 0x0` to `EA::Blast::SystemAndroid::GetMainActivityInstance()` calling `MainActivity.GetInstance()`: the port's synthetic Java class was missing from the runtime-generated `classes.txt`, so `FindClass` rejected it before our handler could run. `main` now appends port-owned shim classes before JNI initialization and normalizes absolute Switch paths passed back through AssetManager. These changes build successfully but require a fresh hardware run. The main menu, gameplay and save/load are **not yet verified**.
+> **Current status:** the port loads its ARM32 module, completes JNI/EA startup, creates the EGL surface and enters the frame loop on Switch. The first FreeType crash was addressed by redirecting Android system-font paths to the shipped Eurostile TTF. The latest dump still stops in `EA::Text::Typesetter::UpdateFontSelection()` when a font lookup returns `NULL`. Inspection of the actual APK CSS showed that EASP asks for the `Droid Sans` / `Droid Sans Fallback` families, while the only supplied published TTF is `Eurostile LT Std`; the CSS family selector therefore did not match the redirected font's internal name. `main` now creates a separate Switch stylesheet with those family selectors mapped to `Eurostile LT Std`, serves it in place of the original CSS, and logs system-font redirects. The fix is committed but not yet built or retested on hardware. Five `bad method ID 0x0` warnings remain unresolved; the APK DEX does contain `com/ea/blast/MainActivity`, so they are not currently attributed to that class. The main menu, gameplay and save/load are **not yet verified**.
 
 ## Architecture
 
@@ -33,21 +33,21 @@ The shared runtime owns the generic ARM32 environment, Bionic compatibility, JNI
 
 The runtime submodule is pinned to android32 commit `50b352cfcf5979026789c25c85d058f55acb2b62`.
 
-## Latest build
+## Latest successful build baseline
 
-- **Main commit:** `3f53094bc202a98b099888fdca8a8b891ab2fad9`
-- **CI:** [Run #119 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47232604064)
-- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47232604064/artifacts)
-- **Artifact ID:** `15786904584`
-- **Artifact size:** 6,507,561 bytes
+- **Main commit:** `cd5d7b2ebd7f474f61138973797d02e8bd7b4c50`
+- **CI:** [Run #122 — successful](https://github.com/The1Day/masseffect_nx/actions/runs/47233180660)
+- **Artifact:** [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47233180660/artifacts)
+- **Artifact ID:** `15786399440`
+- **Artifact size:** 6,507,560 bytes
 - **Artifact contents:** 32-bit `masseffect_nx.nsp` and 64-bit launcher `masseffect_nx.nro`
 
-This build adds the port-owned JNI shim classes to `classes.txt` before `jni_init()`, normalizes Horizon absolute paths passed back through AssetManager, and adds one-shot probes for `MainActivity.GetInstance()` and `MainActivity.getAssets()`. It is a successful **cross-build**; the fixes still need a new physical-Switch run.
+Run #122 predates the current EASP font-family sidecar changes. The current `main` source has not yet been built by CI; use this artifact only as the previous working diagnostic baseline.
 
 ## Bring-up implemented so far
 
 - **Native module:** stages the ARM32 library with android32 `so_util`, relocates it, resolves the import table, finalizes the image, runs constructors and calls `JNI_OnLoad`.
-- **EA/JNI startup:** initializes EASP, EAThread, EAIO and EAMIO through the donor exports. The setup stage augments the dex-derived `classes.txt` with the port's synthetic Java shim classes before `jni_init()`, so `FindClass` can resolve handlers such as `com/ea/blast/MainActivity`. Implements `com/ea/games/Util.getPackage()`, `getContentPath()` and `getTotalMemory()`, plus the separate EASP virtual-keyboard delegate contract. All three EAMIO directory getters share a tested writable directory, selected from `saves`, `data/files` or `external/files`.
+- **EA/JNI startup:** initializes EASP, EAThread, EAIO and EAMIO through the donor exports. The setup stage augments dex-derived `classes.txt` with port-owned Java shim classes that are absent from the APK. Implements `com/ea/games/Util.getPackage()`, `getContentPath()` and `getTotalMemory()`, plus the separate EASP virtual-keyboard delegate contract. The APK DEX already contains `com/ea/blast/MainActivity`; the five `bad method ID 0x0` warnings seen on hardware are still under investigation and are not currently attributed to that class. All three EAMIO directory getters share a tested writable directory.
 - **Assets:** extracts `assets/EAMCore.ini` and the complete APK `assets/` tree, plus the package-specific `published/` tree from a user-provided external ZIP. The JNI asset bridge provides open, openFd, read, skip, close, list and AssetFileDescriptor length operations. Android `/system/fonts/*` requests are redirected to the title's own `EurostileLTStd.ttf`; setup validates the fallback. EASP's two incorrect `resource_Android.cfg` lookup paths are mapped to the actual APK location. Absolute `sdmc:/switch/masseffect_nx/assets/...` paths passed back into AssetManager are now reduced to APK-relative names before file access.
 - **Audio:** provides the donor's AudioTrack constructor and write overloads, with a bounded PCM16 ring and 44.1-to-48 kHz conversion feeding android32 audout. Calls the donor's AudioCore initializer before NativeOnCreate.
 - **Graphics:** creates an EGL GLES2 context on the default Switch window and presents frames through the android32 GL layer. A small GLES2 menu pointer overlay is drawn after the game frame.
