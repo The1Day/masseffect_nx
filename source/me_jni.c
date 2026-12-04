@@ -762,7 +762,7 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
         if (n > 0 && (size_t)n < cap) {
             static unsigned font_redirects;
             if (font_redirects < 16) {
-                debugPrintf("[me/font] Android font %s -> %s\\n", real, out);
+                debugPrintf("[me/font] Android font %s -> %s\n", real, out);
                 font_redirects++;
             }
             return out;
