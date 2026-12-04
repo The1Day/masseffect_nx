@@ -84,86 +84,10 @@ static int me_check_published_sentinels(void) {
 }
 
 
-/* The system-font files are bundled by the 64-bit launcher in its ROMFS.
- * They are copied out of that NRO during setup, not out of assets.zip:
- * me_extract_published() replaces the entire published/ directory, while
- * these are port-owned Android compatibility resources.
+/* The previous ROMFS-based Droid Sans installer was removed. The font
+ * delivery path is intentionally not part of first-run setup until the
+ * upstream font artifacts and redistribution terms are verified.
  */
-typedef struct MeSystemFont {
-    const char *romfs_name;
-    const char *relative_path;
-    const char *stamp_key;
-    long expected_size;
-    unsigned long expected_crc;
-    int progress_start;
-    int progress_end;
-} MeSystemFont;
-
-static const MeSystemFont k_me_system_fonts[] = {
-    { "me_DroidSans.ttf", "assets/system_fonts/DroidSans.ttf",
-      "fontreg", 190044, 0xcf975d1cul, 930, 944 },
-    { "me_DroidSans-Bold.ttf", "assets/system_fonts/DroidSans-Bold.ttf",
-      "fontbold", 191032, 0x43f03845ul, 944, 958 },
-    { "me_DroidSansFallback.ttf", "assets/system_fonts/DroidSansFallback.ttf",
-      "fontfallback", 3081908, 0x59275d03ul, 958, 980 },
-};
-
-static int me_system_font_matches(const MeSystemFont *font) {
-    char path[512];
-    rt_root_path(path, sizeof(path), font->relative_path);
-    return rt_file_size(path) == font->expected_size &&
-           rt_crc_of_file(path) == font->expected_crc;
-}
-
-void me_install_system_fonts(RtSetupCtx *ctx) {
-    (void)ctx;
-    for (unsigned i = 0; i < sizeof(k_me_system_fonts) / sizeof(k_me_system_fonts[0]); i++) {
-        const MeSystemFont *font = &k_me_system_fonts[i];
-        int result = rt_setup_copy_from_nro(
-            font->romfs_name, font->relative_path, font->stamp_key,
-            "Installing Droid Sans system fonts",
-            font->progress_start, font->progress_end);
-        if (result <= 0)
-            fatal_error("Could not copy %s from the launcher NRO (result=%d). "
-                        "Rebuild and reinstall launcher/masseffect_nx.nro.",
-                        font->romfs_name, result);
-
-        /* The runtime stamp is keyed by NRO build and file size. Verify the
-         * actual bytes too, and force a fresh copy if a same-size file was
-         * damaged or an older launcher left an incompatible copy behind.
-         */
-        if (!me_system_font_matches(font)) {
-            debugPrintf("[me/font] %s failed size/CRC check; forcing a fresh NRO copy\n",
-                        font->relative_path);
-            result = rt_setup_copy_from_nro(font->romfs_name, font->relative_path,
-                                            "", NULL, 0, 0);
-            if (result <= 0 || !me_system_font_matches(font))
-                fatal_error("Installed Droid Sans font failed validation: %s",
-                            font->relative_path);
-        }
-
-        debugPrintf("[me/font] installed %s (%ld bytes, crc=%08lx)\n",
-                    font->relative_path, font->expected_size, font->expected_crc);
-    }
-
-    int license_result = rt_setup_copy_from_nro(
-        "me_DroidSans_LICENSE.txt", "licenses/DroidSans/LICENSE.txt",
-        "fontlicense", "Installing Droid Sans license", 980, 990);
-    if (license_result <= 0)
-        fatal_error("Could not install the Droid Sans Apache-2.0 license from the launcher NRO.");
-
-    int notice_result = rt_setup_copy_from_nro(
-        "me_DroidSans_NOTICE.md", "licenses/DroidSans/NOTICE.md",
-        "fontnotice", "Installing Droid Sans notices", 990, 1000);
-    if (notice_result <= 0)
-        fatal_error("Could not install the Droid Sans attribution notice from the launcher NRO.");
-
-    char license_path[512], notice_path[512];
-    rt_root_path(license_path, sizeof(license_path), "licenses/DroidSans/LICENSE.txt");
-    rt_root_path(notice_path, sizeof(notice_path), "licenses/DroidSans/NOTICE.md");
-    if (rt_file_size(license_path) <= 0 || rt_file_size(notice_path) <= 0)
-        fatal_error("Droid Sans license/notice files are missing after installation.");
-}
 
 /* The APK's dex class list describes Java classes that exist on Android.
  * This port also provides a small set of native-backed Java shims that are
