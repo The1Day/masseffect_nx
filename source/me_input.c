@@ -60,7 +60,7 @@ typedef struct MeKeyMap {
 
 /*
  * Nintendo face positions -> the actual Android codes the donor handles:
- * B (bottom) accepts, A (right) backs/melees, X (top) cloaks, Y (left) uses
+ * A (right) confirms, B (bottom) cancels, X (top) cloaks, Y (left) uses
  * biotics. L2/R2 share L1/R1 because the donor's trigger-only keycodes are
  * not mapped to gameplay actions.
  */
@@ -69,8 +69,8 @@ static const MeKeyMap k_key_map[] = {
     {HidNpadButton_Down, KEY_DPAD_DOWN},
     {HidNpadButton_Left, KEY_DPAD_LEFT},
     {HidNpadButton_Right, KEY_DPAD_RIGHT},
-    {HidNpadButton_B, KEY_BUTTON_A},
-    {HidNpadButton_A, KEY_BUTTON_B},
+    {HidNpadButton_A, KEY_BUTTON_A},
+    {HidNpadButton_B, KEY_BUTTON_B},
     {HidNpadButton_X, KEY_B},
     {HidNpadButton_Y, KEY_Y},
     {HidNpadButton_L | HidNpadButton_ZL, KEY_L1},
@@ -97,6 +97,7 @@ static float g_prev_lx, g_prev_ly, g_prev_rx, g_prev_ry;
 /* Menu cursor. Coordinates use the current android32 window dimensions. */
 static int g_cursor_visible;
 static int g_cursor_down;
+static int g_touch_down;
 static int g_cursor_dx;
 static int g_cursor_dy;
 static float g_cursor_x;
@@ -126,6 +127,40 @@ static void me_dispatch_pointer(int raw_event) {
     if (g_pointer)
         g_pointer(g_jni_env, (void *)0x42424242, raw_event,
                   MODULE_TOUCHSCREEN, POINTER_ID, g_cursor_x, g_cursor_y);
+}
+
+static void me_cursor_hide(void);
+
+static void me_touch_poll(void) {
+    HidTouchScreenState state = {0};
+    const size_t samples = hidGetTouchScreenStates(&state, 1);
+
+    if (samples > 0 && state.count > 0) {
+        int width = 1280, height = 720;
+        dcr_window_size(&width, &height);
+        if (width < 1) width = 1280;
+        if (height < 1) height = 720;
+
+        const HidTouchState *touch = &state.touches[0];
+        g_cursor_x = (float)touch->x * (float)width / 1280.0f;
+        g_cursor_y = (float)touch->y * (float)height / 720.0f;
+        if (g_cursor_x < 0.0f) g_cursor_x = 0.0f;
+        if (g_cursor_y < 0.0f) g_cursor_y = 0.0f;
+        if (g_cursor_x > (float)(width - 1)) g_cursor_x = (float)(width - 1);
+        if (g_cursor_y > (float)(height - 1)) g_cursor_y = (float)(height - 1);
+
+        /* Physical touch takes priority over the controller-driven cursor. */
+        if (!g_touch_down) {
+            me_cursor_hide();
+            me_dispatch_pointer(POINTER_DOWN);
+            g_touch_down = 1;
+        } else {
+            me_dispatch_pointer(POINTER_MOVE);
+        }
+    } else if (g_touch_down) {
+        me_dispatch_pointer(POINTER_UP);
+        g_touch_down = 0;
+    }
 }
 
 static void me_cursor_show(void) {
@@ -213,14 +248,14 @@ static void me_dispatch_button_changes(u64 raw_buttons) {
         g_cursor_dy = (raw_buttons & HidNpadButton_Down) ? 1 :
                       (raw_buttons & HidNpadButton_Up) ? -1 : 0;
 
-        /* In menu mode d-pad and B belong to the pointer, not keyboard focus. */
+        /* In menu mode d-pad and A belong to the pointer, not keyboard focus. */
         logical_buttons &= ~dpad;
-        logical_buttons &= ~HidNpadButton_B;
-        if ((raw_changed & HidNpadButton_B) &&
-            (raw_buttons & HidNpadButton_B))
+        logical_buttons &= ~HidNpadButton_A;
+        if ((raw_changed & HidNpadButton_A) &&
+            (raw_buttons & HidNpadButton_A))
             me_cursor_tap(1);
-        else if ((raw_changed & HidNpadButton_B) &&
-                 !(raw_buttons & HidNpadButton_B))
+        else if ((raw_changed & HidNpadButton_A) &&
+                 !(raw_buttons & HidNpadButton_A))
             me_cursor_tap(0);
     } else {
         g_cursor_dx = 0;
@@ -294,6 +329,7 @@ void me_input_init(so_module *module) {
     g_motion = (MeMotionFn)motion;
     g_pointer = (MePointerFn)pointer;
 
+    hidInitializeTouchScreen();
     rt_pad_setup(1, 1);
     rt_pad_slot(&g_handheld, RT_PAD_HANDHELD);
     rt_pad_slot(&g_player, 0);
@@ -305,6 +341,7 @@ void me_input_init(so_module *module) {
     g_prev_lx = g_prev_ly = g_prev_rx = g_prev_ry = 0.0f;
     g_cursor_visible = 1;
     g_cursor_down = 0;
+    g_touch_down = 0;
     g_cursor_dx = g_cursor_dy = 0;
     g_cursor_x = 320.0f;
     g_cursor_y = 240.0f;
@@ -315,12 +352,13 @@ void me_input_init(so_module *module) {
     g_cursor_x = (float)width * 0.5f;
     g_cursor_y = (float)height * 0.5f;
 
-    debugPrintf("[me/input] Nintendo face layout: B=accept, A=back; "
+    debugPrintf("[me/input] Nintendo face layout: A=accept, B=back; "
                 "X=cloak, Y=biotic; ZL/L=cover, ZR/R=fire\n");
-    debugPrintf("[me/input] Gamepad motion and touchscreen menu pointer callbacks bound\n");
+    debugPrintf("[me/input] Gamepad motion, virtual menu pointer and native touchscreen bound\n");
 }
 
 void me_input_poll(void) {
+    me_touch_poll();
     padUpdate(&g_handheld);
     padUpdate(&g_player);
 
@@ -357,7 +395,8 @@ void me_input_poll(void) {
     me_dispatch_button_changes(buttons);
 
     const float lx = me_axis_curve(sticks[0], 0.13f, 0.992f);
-    const float ly = me_axis_curve(sticks[1], 0.13f, 0.992f);
+    /* Switch HID reports positive Y downward; the donor expects forward/up negative. */
+    const float ly = -me_axis_curve(sticks[1], 0.13f, 0.992f);
     const float rx = me_axis_curve(sticks[2], 0.12f, 1.0f);
     const float ry = me_axis_curve(sticks[3], 0.12f, 1.0f);
 
@@ -371,6 +410,10 @@ void me_input_reset(void) {
         me_dispatch_motion(0.0f, 0.0f, 0.0f, 0.0f);
     }
     me_cursor_hide();
+    if (g_touch_down) {
+        me_dispatch_pointer(POINTER_UP);
+        g_touch_down = 0;
+    }
     g_active_pad = NULL;
     g_previous_raw_buttons = 0;
     g_previous_logical_buttons = 0;

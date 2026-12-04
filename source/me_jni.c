@@ -127,13 +127,6 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     if (!strncmp(p, "assets/", 7))
         p += 7;
 
-    /* Serve the generated Switch-compatible stylesheet instead of the APK
-     * file. It keeps the original @font filenames (which are redirected at
-     * the filesystem boundary) but requests their actual TTF family name.
-     */
-    if (!strcmp(p, "EASP/TextStyles_android.css"))
-        p = "EASP/TextStyles_switch.css";
-
     /* EASP's Android resource loader probes resource_Android.cfg under
      * WinSet/Package/ and WinSet/Package/Android/, but the APK stores the
      * configuration one level above, at EASP/WinSet/resource_Android.cfg.
@@ -168,8 +161,7 @@ static int me_asset_trace_worthy(const char *name) {
     return name && (strstr(name, "resource_Android.cfg") ||
                     strstr(name, "EASP.package") ||
                     strstr(name, "EASP1.package") ||
-                    strstr(name, "TextStyles_android.css") ||
-                    strstr(name, "EurostileLTStd.ttf"));
+                    strstr(name, "TextStyles_android.css"));
 }
 
 static MeAssetFile *me_asset_open(const char *name) {
@@ -743,9 +735,7 @@ static jvalue me_app_data_get(JObj *self, const jvalue *args,
  */
 int dcr_path_traced(const char *path) {
     return path && (strstr(path, ".apk") ||
-                    strstr(path, "/system/fonts/") ||
-                    strstr(path, "EurostileLTStd.ttf") ||
-                    strstr(path, "TextStyles_switch.css"));
+                    strstr(path, "/system/fonts"));
 }
 
 /* Last step of android32's Android-path translation. Keep appbundle:/ and the
@@ -758,21 +748,21 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
     const char *root = dcr_game_root();
     const size_t root_len = strlen(root);
 
-    /* Android's font manager first enumerates /system/fonts/ and then
-     * opens individual DroidSans*.ttf files. These are different path types:
-     * mapping the directory itself to a regular TTF makes opendir() fail with
-     * ENOTDIR, so FontServer never discovers any font faces. Expose the
-     * game's real published/fonts directory for enumeration, while mapping
-     * individual Android font filenames to the shipped Eurostile TTF.
+    /* Present a real directory at Android's system-font path. Preserve each
+     * basename so EAText sees the Droid Sans filenames it expects and each
+     * file resolves to its matching bundled TTF. Reject nested/unsafe names:
+     * Android's system fonts are flat files, not a writable virtual mount.
      */
     const char *system_fonts = strstr(real, "/system/fonts");
     if (system_fonts) {
         const char *font_name = system_fonts + sizeof("/system/fonts") - 1;
+        if (*font_name && *font_name != '/')
+            return real;
         while (*font_name == '/')
             font_name++;
 
         if (!*font_name) {
-            int n = snprintf(out, cap, "%s/assets/published/fonts", root);
+            int n = snprintf(out, cap, "%s/assets/system_fonts", root);
             if (n > 0 && (size_t)n < cap) {
                 static unsigned directory_redirects;
                 if (directory_redirects < 8) {
@@ -785,11 +775,14 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
             return real;
         }
 
-        int n = snprintf(out, cap,
-                         "%s/assets/published/fonts/EurostileLTStd.ttf", root);
+        if (strchr(font_name, '/') || strchr(font_name, '\\') ||
+            !strcmp(font_name, ".") || !strcmp(font_name, ".."))
+            return real;
+
+        int n = snprintf(out, cap, "%s/assets/system_fonts/%s", root, font_name);
         if (n > 0 && (size_t)n < cap) {
             static unsigned font_redirects;
-            if (font_redirects < 16) {
+            if (font_redirects < 32) {
                 debugPrintf("[me/font] Android font %s -> %s\n", real, out);
                 font_redirects++;
             }
