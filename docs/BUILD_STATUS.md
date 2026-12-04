@@ -2,25 +2,26 @@
 
 Updated: 2026-12-04
 
-## Verified
+## Confirmed on hardware
 
-- GitHub Actions run [#144](https://github.com/The1Day/masseffect_nx/actions/runs/47251097691) completed successfully for the 32-bit payload and 64-bit launcher.
 - The port launches on a physical Nintendo Switch and reaches gameplay.
-- Left-stick forward/back movement was tested on hardware after correcting the Y-axis direction.
-- The controller face-button mapping was implemented for Nintendo positions: A confirms, B cancels, X/Y map to the remaining game actions.
+- Left-stick forward/back movement was verified after correcting the Y-axis direction.
+- Nintendo face-button placement is implemented: A confirms and B cancels.
 
-## Not yet verified or known to be incomplete
+## Build
 
-- Native Switch touchscreen forwarding is implemented in source but did not work in the latest hardware test.
-- Full button/action coverage has not been confirmed.
-- Audio playback and lifecycle behavior require hardware validation.
-- Save/load, suspend/resume, docked mode and long-session stability need testing.
+The GitHub Actions workflow validates the donor import table and builds the 32-bit payload. The 64-bit NRO launcher is not built in CI because the repository intentionally does not distribute the original game's icon artwork. To build the launcher locally, supply an original `launcher/icon.jpg` (ignored by Git) and run `sh launcher/build.sh`.
+
+A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware.
+
+## Known limitations and unverified areas
+
+- Native Switch touchscreen forwarding is implemented but did not work in the latest hardware test.
+- Complete button/action coverage and all menu transitions are not verified.
+- Audio playback and focus-loss behavior need further hardware testing.
+- Save/load, suspend/resume, docked mode and long-session stability are not fully verified.
 - A complete play-through has not been performed.
-
-## Build versus runtime evidence
-
-A successful CI build proves that the configured targets compile and link. It does not prove that every game subsystem works on hardware. Hardware claims above are limited to the tests explicitly recorded.
 
 ## Game files
 
-The repository does not distribute the commercial APK, native game library or external game data. Use legally obtained copies and keep them outside Git.
+The repository does not distribute the commercial APK, native game library or external game data. Use legally obtained copies and keep them outside Git and public build artifacts.
