@@ -8,24 +8,26 @@ Updated: 2026-12-04
 
 **A first physical-Switch launch is confirmed, but the game has not yet reached a verified menu.** The earlier Data Abort at donor offset `0x5F81E4` in FreeType was caused by the missing Android system font `/system/fonts/DroidSans.ttf`. `main` redirects system-font requests to the game's `assets/published/fonts/EurostileLTStd.ttf`, and setup validates that font.
 
-The latest Atmosphère dump is a different Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`. The typesetter calls `EA::Text::FontServer::GetFont(...)`, receives `NULL`, then dereferences it on the next instruction. The dump does not indicate a glyph-cache failure; the unresolved question is why the requested font cannot be resolved or loaded.
+The latest `debug(8).log` repeats the Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`. Disassembly shows a virtual call to `EA::Text::FontServer::GetFont(...)` followed by a dereference of the returned pointer; the pointer is `NULL`. This is still the active game-level crash.
 
-The previous `debug(7).log` also showed missing static `com/ea/games/Util` methods, an unregistered EASP-specific virtual keyboard delegate, and EASP looking for `resource_Android.cfg` under `WinSet/Package/` while the APK stores it in `EASP/WinSet/`. `main` now implements `Util.getPackage()`, `getContentPath()` and `getTotalMemory()`, registers the EASP keyboard delegate methods, and maps both incorrect config lookup variants to the actual APK asset. The latest code is cross-build verified; this EASP/font-loading fix still requires a hardware retest.
+A separate callsite was symbolicated: the five `bad method ID 0x0` messages originate from `EA::Blast::SystemAndroid::GetMainActivityInstance()`, which performs `FindClass("com/ea/blast/MainActivity")` and looks up static `GetInstance()`. The callback existed in `me_jni.c`, but `FindClass` uses the runtime-generated `classes.txt` as a strict allow-list. The synthetic port-owned class was not present, so lookup failed before dispatch. `main` now appends missing shim class names during the `RT_STEP_WITH_ZIP` setup step, after the runtime creates `classes.txt` and before `jni_init()` reads it.
+
+The new adapter also strips `sdmc:` and the game-root prefix from absolute Horizon paths returned to AssetManager, then resolves them under the extracted APK `assets/` tree. One-shot logging has been added for `MainActivity.GetInstance()`, `getAssets()`, and key EASP/style/font asset opens. These fixes compile in CI but have not yet been verified on hardware. The next run must confirm the shim methods are actually called and the EASP package/config/style/font resources open successfully.
 
 ## Latest successful main build
 
 | Item | Value |
 |---|---|
-| Main commit | `11d46756bb359c0763c59e2181e2de6ed114c115` |
-| Workflow | [GitHub Actions #111](https://github.com/The1Day/masseffect_nx/actions/runs/47229610033) |
+| Main commit | `3f53094bc202a98b099888fdca8a8b891ab2fad9` |
+| Workflow | [GitHub Actions #119](https://github.com/The1Day/masseffect_nx/actions/runs/47232604064) |
 | Conclusion | Success |
-| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47229610033/artifacts) |
-| Artifact ID | `15786640207` |
-| Artifact size | 6,505,891 bytes |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47232604064/artifacts) |
+| Artifact ID | `15786904584` |
+| Artifact size | 6,507,561 bytes |
 | Payload | `masseffect_nx.nsp` — 32-bit |
 | Launcher | `masseffect_nx.nro` — 64-bit |
 
-CI #111 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. It contains the EASP `Util` methods, EASP keyboard delegate and resource-config path fix. It is a cross-build, not proof of a successful game menu.
+CI #119 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. This build includes the synthetic shim class registration, absolute AssetManager path normalization and MainActivity callback probes. It is a cross-build, not proof of a successful game menu.
 
 Relevant preceding successful builds:
 - [#75](https://github.com/The1Day/masseffect_nx/actions/runs/47086017392) — absolute external Android published-path normalization, NSP + NRO.
@@ -66,13 +68,12 @@ The local report does not prove a full manifest/version match, successful import
 
 ## Known runtime blockers / unverified work
 
-1. **EASP resource bootstrap:** verify the corrected `resource_Android.cfg` lookup opens the APK file and its two `PackedFile` entries (`Package/Android/EASP.package` and `EASP1.package`) load successfully.
-2. **Font lookup:** determine why `FontServer::GetFont()` returns `NULL` during `Typesetter::UpdateFontSelection()`; confirm the Android text style sheet loads and font faces are registered.
-3. **First visible frame:** verify a non-black rendered game frame and main menu.
-4. **Published assets:** confirm the game resource manager reads the expected `published/` root.
-5. **Input:** verify Nintendo layout, menu cursor/taps, both sticks and held fire/cover actions; the previously missing JNI methods are now registered but not hardware-tested.
-6. **Audio:** verify AudioCore, short-array writes, buffering, audible playback and lifecycle release.
-7. **Gameplay and saves:** verify first mission, transitions, save/load and pause/resume.
+1. **JNI shim activation:** verify `classes.txt` contains the synthetic `com/ea/blast/MainActivity` entry and the next log shows `MainActivity.GetInstance()` and `MainActivity.getAssets()` entering the port handlers instead of `bad method ID 0x0`.
+2. **EASP resource bootstrap:** verify the log shows successful opens for `resource_Android.cfg`, `Package/Android/EASP.package` and `EASP1.package`.
+3. **Font lookup:** verify `TextStyles_android.css` and the requested font files open; determine why `FontServer::GetFont()` returns `NULL` during `Typesetter::UpdateFontSelection()` if the crash remains.
+4. **First visible frame:** verify a non-black rendered game frame and main menu.
+5. **Published assets:** confirm the game resource manager reads the expected `published/` root.
+6. **Input/audio/gameplay:** test controls, audio, first mission, saves, pause/resume and longer sessions.
 
 ## Runtime test procedure
 
