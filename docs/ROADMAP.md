@@ -51,6 +51,9 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Add port-owned Java shim names to the dex-derived `classes.txt` before JNI initialization.
 - [x] Normalize absolute Horizon paths returned through AssetManager to APK-relative asset names.
 - [x] Add one-shot probes for MainActivity and EASP/style/font asset opens.
+- [x] Generate a Switch EASP stylesheet mapping Droid Sans CSS family selectors to the shipped Eurostile TTF's actual family name.
+- [x] Serve the generated stylesheet instead of modifying the original APK CSS.
+- [x] Log Android `/system/fonts/*` redirects to the Eurostile fallback.
 - [x] Provide one EAMIO writable root for all three storage getters, chosen by a write-probe.
 - [x] Implement AudioCore startup before NativeOnCreate.
 - [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
@@ -60,7 +63,7 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [ ] Confirm game resource loading from the published tree, including the system-font fallback.
 - [ ] Capture the first visible rendered game frame and reach the main menu.
 
-**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed. The latest dump still shows a null return from `FontServer::GetFont()` in text-style selection. The preceding bad JNI method ID was traced to `MainActivity` being absent from the runtime's strict `classes.txt` allow-list; port-owned class registration and absolute AssetManager path normalization are now in `main` and pass CI. Hardware retest is pending.
+**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed. The latest dump still shows a null font result in `Typesetter::UpdateFontSelection()`. APK CSS requested Droid Sans families while the only supplied published TTF is Eurostile LT Std; `main` now creates a family-name-compatible stylesheet sidecar and logs system-font redirects. This source change has not yet passed CI or hardware retest. The five `bad method ID 0x0` warnings are a separate unresolved JNI item; `MainActivity` is present in the APK DEX, so its absence is not the established explanation.
 
 ## M4 — Graphics, audio and controls
 
