@@ -737,6 +737,17 @@ static jvalue me_app_data_get(JObj *self, const jvalue *args,
     return jv_l(me_app_data_directory());
 }
 
+/* Trace Android system-font opens through android32's b_open()/b_fopen().
+ * Combined with the directory redirect log, this confirms actual opens rather
+ * than only showing the translated path.
+ */
+int dcr_path_traced(const char *path) {
+    return path && (strstr(path, ".apk") ||
+                    strstr(path, "/system/fonts/") ||
+                    strstr(path, "EurostileLTStd.ttf") ||
+                    strstr(path, "TextStyles_switch.css"));
+}
+
 /* Last step of android32's Android-path translation. Keep appbundle:/ and the
  * donor's published/ virtual mount pointed at the extracted assets tree.
  */
@@ -747,16 +758,33 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
     const char *root = dcr_game_root();
     const size_t root_len = strlen(root);
 
-    /* The Gamepad donor's CreateDefaultFont() hard-codes Android's
-     * /system/fonts/DroidSans.ttf (and probes other /system/fonts names).
-     * Switch has no Android system-font directory: without this redirect
-     * FT_New_Face fails, then the donor calls FT_Set_Char_Size on the
-     * invalid face and crashes in FT_Request_Size.
-     *
-     * Use the game's own shipped font as the fallback. It is already part of
-     * assets/published/ and is also used by the title's UI font catalogue.
+    /* Android's font manager first enumerates /system/fonts/ and then
+     * opens individual DroidSans*.ttf files. These are different path types:
+     * mapping the directory itself to a regular TTF makes opendir() fail with
+     * ENOTDIR, so FontServer never discovers any font faces. Expose the
+     * game's real published/fonts directory for enumeration, while mapping
+     * individual Android font filenames to the shipped Eurostile TTF.
      */
-    if (strstr(real, "/system/fonts/")) {
+    const char *system_fonts = strstr(real, "/system/fonts");
+    if (system_fonts) {
+        const char *font_name = system_fonts + sizeof("/system/fonts") - 1;
+        while (*font_name == '/')
+            font_name++;
+
+        if (!*font_name) {
+            int n = snprintf(out, cap, "%s/assets/published/fonts", root);
+            if (n > 0 && (size_t)n < cap) {
+                static unsigned directory_redirects;
+                if (directory_redirects < 8) {
+                    debugPrintf("[me/font] Android font directory %s -> %s\n",
+                                real, out);
+                    directory_redirects++;
+                }
+                return out;
+            }
+            return real;
+        }
+
         int n = snprintf(out, cap,
                          "%s/assets/published/fonts/EurostileLTStd.ttf", root);
         if (n > 0 && (size_t)n < cap) {
