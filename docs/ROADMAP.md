@@ -11,10 +11,11 @@ Milestones describe observable behavior, not merely code presence.
 
 ## M1 — Switch startup and packaging
 
-- [x] Build the 32-bit payload and 64-bit launcher in CI.
+- [x] Build the 32-bit payload in CI.
 - [x] Load the ARM32 module and complete JNI/EA startup on hardware.
 - [x] Create the EGL surface and enter the frame loop.
 - [x] Reach gameplay on a physical Switch.
+- [ ] Verify the 64-bit launcher build with a locally supplied original icon.
 
 ## M2 — Input
 
@@ -36,4 +37,3 @@ Milestones describe observable behavior, not merely code presence.
 - [ ] Run extended gameplay sessions and record performance/stability.
 - [ ] Complete a play-through.
 - [ ] Prepare a tagged release with reproducible build instructions and known limitations.
-
