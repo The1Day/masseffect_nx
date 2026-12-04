@@ -6,9 +6,9 @@ The TTF name-table records were inspected before import:
 
 | File | Family | Subfamily | Full name | Size |
 |---|---|---|---|---:|
-| `DroidSans.ttf` | Droid Sans | Regular | Droid Sans | 193,212 bytes |
-| `DroidSans-Bold.ttf` | Droid Sans | Bold | Droid Sans Bold | 194,218 bytes |
-| `DroidSansFallback.ttf` | Droid Sans Fallback | Regular | Droid Sans Fallback | 3,133,274 bytes |
+| `DroidSans.ttf` | Droid Sans | Regular | Droid Sans | 190,044 bytes |
+| `DroidSans-Bold.ttf` | Droid Sans | Bold | Droid Sans Bold | 191,032 bytes |
+| `DroidSansFallback.ttf` | Droid Sans Fallback | Regular | Droid Sans Fallback | 3,081,908 bytes |
 
 The TTF copyright name records identify Google Corporation (2006/2007). The files are included byte-for-byte, without font modification or renaming of their internal family records.
 

@@ -43,9 +43,9 @@ fi
 rm -f "$encoded_tmp"
 
 fallback_size="$(wc -c < "$fallback_tmp" | tr -d '[:space:]')"
-if [ "$fallback_size" != "3133274" ]; then
+if [ "$fallback_size" != "3081908" ]; then
     rm -f "$fallback_tmp"
-    echo "Droid Sans Fallback size mismatch: expected 3133274 bytes, got $fallback_size" >&2
+    echo "Droid Sans Fallback size mismatch: expected 3081908 bytes, got $fallback_size" >&2
     exit 1
 fi
 if ! cmp -s "$fallback_tmp" "$ROMFS/me_DroidSansFallback.ttf"; then
