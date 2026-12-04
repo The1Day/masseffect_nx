@@ -4,36 +4,32 @@ Updated: 2026-12-04
 
 ## Current state
 
-**Both Switch build targets compile and link in CI.** The adapter now contains game-specific bootstrap, JNI/EA startup, external asset access, AudioTrack, GLES2 rendering, Switch input and a native frame loop.
+**Both Switch build targets compile and link in CI.** The adapter contains game-specific bootstrap, JNI/EA startup, external asset access, AudioTrack, GLES2 rendering, Switch input and a native frame loop.
 
-**A first physical-Switch launch is confirmed, but the game has not yet reached a verified menu.** The earlier Data Abort at donor offset `0x5F81E4` in FreeType was caused by the missing Android system font `/system/fonts/DroidSans.ttf`. `main` redirects system-font requests to the game's `assets/published/fonts/EurostileLTStd.ttf`, and setup validates that font.
+**A first physical-Switch launch is confirmed, but the game has not yet reached a verified menu.** The earlier Data Abort at donor offset `0x5F81E4` in FreeType came from requesting Android's missing `/system/fonts/DroidSans.ttf`; the port redirects Android system-font paths to the shipped Eurostile TTF.
 
-The latest `debug(8).log` repeats the Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`. Disassembly shows a virtual call to `EA::Text::FontServer::GetFont(...)` followed by a dereference of the returned pointer; the pointer is `NULL`. This is still the active game-level crash.
+The latest hardware dump still reports a Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`. The preceding call through the typesetter's font interface returns `NULL`, and the next instruction dereferences it. This remains the active game-level crash.
 
-A separate callsite was symbolicated: the five `bad method ID 0x0` messages originate from `EA::Blast::SystemAndroid::GetMainActivityInstance()`, which performs `FindClass("com/ea/blast/MainActivity")` and looks up static `GetInstance()`. The callback existed in `me_jni.c`, but `FindClass` uses the runtime-generated `classes.txt` as a strict allow-list. The synthetic port-owned class was not present, so lookup failed before dispatch. `main` now appends missing shim class names during the `RT_STEP_WITH_ZIP` setup step, after the runtime creates `classes.txt` and before `jni_init()` reads it.
+The APK's actual `TextStyles_android.css` declares the `Droid Sans` and `Droid Sans Fallback` families. The APK has no TTF assets, while the supplied published tree contains `EurostileLTStd.ttf`, whose internal family name is `Eurostile LT Std`. Redirecting the Android font paths made that TTF readable but did not change the family names requested by the stylesheet. The current `main` source now creates a Switch stylesheet sidecar that maps the 18 Droid Sans family selectors to `Eurostile LT Std`, serves that sidecar for EASP's original stylesheet request, and logs font-path redirects. This source change has not yet been built by CI or retested on hardware.
 
-The new adapter also strips `sdmc:` and the game-root prefix from absolute Horizon paths returned to AssetManager, then resolves them under the extracted APK `assets/` tree. One-shot logging has been added for `MainActivity.GetInstance()`, `getAssets()`, and key EASP/style/font asset opens. These fixes compile in CI but have not yet been verified on hardware. The next run must confirm the shim methods are actually called and the EASP package/config/style/font resources open successfully.
+The five `bad method ID 0x0` warnings in the latest log remain unresolved. The supplied APK DEX does contain `com/ea/blast/MainActivity`, so the earlier hypothesis that those warnings were caused by that class being absent is withdrawn. The port still appends any port-owned shim classes missing from the DEX-derived `classes.txt`, but the exact JNI class/method associated with the five warnings has not been established.
 
-## Latest successful main build
+The hardware log confirms successful opens of `TextStyles_android.css`, `resource_Android.cfg`, `EASP.package` and `EASP1.package`. Absolute Horizon paths passed through AssetManager are now normalized to the extracted APK assets tree.
+
+## Latest successful build baseline
 
 | Item | Value |
 |---|---|
-| Main commit | `3f53094bc202a98b099888fdca8a8b891ab2fad9` |
-| Workflow | [GitHub Actions #119](https://github.com/The1Day/masseffect_nx/actions/runs/47232604064) |
+| Main commit | `cd5d7b2ebd7f474f61138973797d02e8bd7b4c50` |
+| Workflow | [GitHub Actions #122](https://github.com/The1Day/masseffect_nx/actions/runs/47233180660) |
 | Conclusion | Success |
-| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47232604064/artifacts) |
-| Artifact ID | `15786904584` |
-| Artifact size | 6,507,561 bytes |
+| Artifact | [masseffect_nx-build](https://github.com/The1Day/masseffect_nx/actions/runs/47233180660/artifacts) |
+| Artifact ID | `15786399440` |
+| Artifact size | 6,507,560 bytes |
 | Payload | `masseffect_nx.nsp` — 32-bit |
-| Launcher | `masseffect_nx.nro` — 64-bit |
+| Launcher | `launcher/masseffect_nx.nro` — 64-bit |
 
-CI #119 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. This build includes the synthetic shim class registration, absolute AssetManager path normalization and MainActivity callback probes. It is a cross-build, not proof of a successful game menu.
-
-Relevant preceding successful builds:
-- [#75](https://github.com/The1Day/masseffect_nx/actions/runs/47086017392) — absolute external Android published-path normalization, NSP + NRO.
-- [#73](https://github.com/The1Day/masseffect_nx/actions/runs/47085745306) — writable EAMIO storage selection and actual write-probe logic, NSP + NRO.
-- [#70](https://github.com/The1Day/masseffect_nx/actions/runs/47085160379) — guarded orientation handshake and AudioCore shutdown, NSP + NRO.
-- [#67](https://github.com/The1Day/masseffect_nx/actions/runs/47084348167) — GLES2 depth-buffer config aligned to the donor's 16-bit request, NSP + NRO.
+CI #122 completed the donor audit and import checks, libnx32 and Mesa32 setup, 32-bit NSP build, 64-bit launcher NRO build and artifact upload. It predates the current EASP CSS family remapping and system-font redirect diagnostics; the current `main` head still needs a fresh cross-build.
 
 ## Implemented and build-verified
 
@@ -68,9 +64,9 @@ The local report does not prove a full manifest/version match, successful import
 
 ## Known runtime blockers / unverified work
 
-1. **JNI shim activation:** verify `classes.txt` contains the synthetic `com/ea/blast/MainActivity` entry and the next log shows `MainActivity.GetInstance()` and `MainActivity.getAssets()` entering the port handlers instead of `bad method ID 0x0`.
-2. **EASP resource bootstrap:** verify the log shows successful opens for `resource_Android.cfg`, `Package/Android/EASP.package` and `EASP1.package`.
-3. **Font lookup:** verify `TextStyles_android.css` and the requested font files open; determine why `FontServer::GetFont()` returns `NULL` during `Typesetter::UpdateFontSelection()` if the crash remains.
+1. **EASP font-family mapping:** build the latest `main` source and verify setup creates `assets/EASP/TextStyles_switch.css`; the AssetManager log should show EASP's request for `TextStyles_android.css` resolving to that sidecar.
+2. **System-font requests:** verify the log shows `/system/fonts/DroidSans*.ttf` paths redirected to `EurostileLTStd.ttf` and that `FontServer::GetFont()` no longer returns `NULL`.
+3. **JNI bad method IDs:** the five `bad method ID 0x0` messages remain unexplained. Determine the exact class/name/signature requested by the JNI caller; do not assume they are from `MainActivity`.
 4. **First visible frame:** verify a non-black rendered game frame and main menu.
 5. **Published assets:** confirm the game resource manager reads the expected `published/` root.
 6. **Input/audio/gameplay:** test controls, audio, first mission, saves, pause/resume and longer sessions.
