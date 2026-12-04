@@ -19,19 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-## Scope and exclusions
-
-This license applies only to original code and documentation authored for this
-repository by its contributors, unless a file states otherwise.
-
-It does not apply to:
-- the runtime/ Git submodule, which is separately licensed by its upstream
-  project;
-- third-party dependencies, tools, or assets, which retain their own licenses;
-- trademarks, names, artwork, or other intellectual property of Electronic
-  Arts or any other third party;
-- user-supplied APKs, native libraries, or game data, which are not distributed
-  by this repository.
-
-No license to third-party game code, game data, or trademarks is granted.

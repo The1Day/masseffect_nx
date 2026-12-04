@@ -6,7 +6,7 @@ Milestones describe observable behavior, not merely code presence.
 
 - [x] Pin the shared android32 runtime submodule.
 - [x] Inspect the Android Gamepad donor and required imports.
-- [x] Add donor audit and import-generation tooling.
+- [x] Add donor-specific import-generation tooling.
 - [x] Keep commercial game files outside the repository.
 
 ## M1 — Switch startup and packaging

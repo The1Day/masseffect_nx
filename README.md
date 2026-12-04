@@ -10,7 +10,7 @@ This is an independent compatibility project. It is not affiliated with, endorse
 
 The port has been launched on a physical Nintendo Switch and gameplay has been reached. Left-stick movement has been verified after correcting the Y axis. The controller mapping follows Nintendo face-button positions: A confirms, B cancels, X and Y provide the remaining game actions.
 
-The latest CI build completed successfully. Native touchscreen forwarding is present in the source but did not work in the latest hardware test and remains unresolved. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
+The 32-bit payload has built successfully in CI. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware. Native touchscreen forwarding is present in the source but did not work in the latest hardware test and remains unresolved. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
 
 ## Requirements
 
@@ -59,7 +59,7 @@ The 32-bit payload is built from the repository and the pinned runtime. The 64-b
 sh launcher/build.sh
 ```
 
-The GitHub Actions workflow builds the 32-bit payload; it skips the launcher because the local icon is not committed.
+GitHub Actions builds the 32-bit payload. The 64-bit launcher is built locally and requires a locally supplied `launcher/icon.jpg`; launcher artwork is not intended for redistribution by this repository.
 
 ## Project layout
 
@@ -69,7 +69,7 @@ The GitHub Actions workflow builds the 32-bit payload; it skips the launcher bec
 | `launcher/` | 64-bit homebrew launcher |
 | `runtime/` | Pinned android32 runtime submodule |
 | `third_party/droid-sans/` | Apache-2.0 Android system fonts and notices |
-| `tools/` | Donor audit and import-generation helpers |
+| `tools/` | Import-table configuration |
 | `docs/` | Architecture, build status and development notes |
 
 ## Reporting issues
