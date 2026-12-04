@@ -31,6 +31,7 @@
 void me_compat_init(void);
 void me_extract_apk_assets(RtSetupCtx *ctx);
 void me_extract_published(RtSetupCtx *ctx);
+void me_install_system_fonts(RtSetupCtx *ctx);
 
 static const char *const k_game_libs[] = {
     "libMassEffect.so",
@@ -38,7 +39,8 @@ static const char *const k_game_libs[] = {
 
 static const RtSetupStep k_setup_steps[] = {
     {"Mass Effect APK assets", RT_STEP_WITH_ZIP, 700, 740, me_extract_apk_assets},
-    {"Mass Effect published data", RT_STEP_AFTER_ZIP, 740, 1000, me_extract_published},
+    {"Mass Effect published data", RT_STEP_AFTER_ZIP, 740, 930, me_extract_published},
+    {"Droid Sans system fonts", RT_STEP_AFTER_ZIP, 930, 1000, me_install_system_fonts},
 };
 
 static so_module g_game;
