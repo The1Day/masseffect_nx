@@ -59,7 +59,7 @@ The 32-bit payload is built from the repository and the pinned runtime. The 64-b
 sh launcher/build.sh
 ```
 
-The GitHub Actions workflow builds the launcher only when that local icon is present in the checkout.
+The GitHub Actions workflow builds the 32-bit payload; it skips the launcher because the local icon is not committed.
 
 ## Project layout
 
