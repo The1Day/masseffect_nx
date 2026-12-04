@@ -43,29 +43,30 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Extract APK EAMCore.ini and the external published tree.
 - [x] Implement game-specific InputStream/AssetManager/AssetFileDescriptor JNI operations.
 - [x] Normalize relative and absolute Android external-storage asset paths to the staged published tree.
-- [x] Redirect Android `/system/fonts/*` requests to the game's Eurostile fallback font.
-- [x] Require the fallback font in the published-archive validation and setup sentinel checks.
+- [x] Bundle Droid Sans Regular, Bold and Fallback in the launcher NRO, with Apache 2.0 license and attribution.
+- [x] Install port-owned system fonts into `assets/system_fonts/`, outside the replaceable `assets/published/` tree.
+- [x] Preserve Android system-font filenames in `port_path_fixup()` and expose a real `/system/fonts/` directory for enumeration.
+- [x] Validate installed font sizes and CRCs; keep the original APK text stylesheet untouched.
 - [x] Implement `com/ea/games/Util.getPackage()`, `getContentPath()` and `getTotalMemory()`.
 - [x] Register EASP's separate `VirtualKeyboardAndroidDelegate` and its methods.
 - [x] Resolve EASP's `resource_Android.cfg` lookups to the file's actual APK asset path.
 - [x] Add port-owned Java shim names to the dex-derived `classes.txt` before JNI initialization.
 - [x] Normalize absolute Horizon paths returned through AssetManager to APK-relative asset names.
 - [x] Add one-shot probes for MainActivity and EASP/style/font asset opens.
-- [x] Generate a Switch EASP stylesheet mapping Droid Sans CSS family selectors to the shipped Eurostile TTF's actual family name.
-- [x] Serve the generated stylesheet instead of modifying the original APK CSS.
-- [x] Log Android `/system/fonts/*` redirects to the Eurostile fallback.
-- [x] Distinguish `/system/fonts/` directory enumeration from individual TTF file redirects.
-- [x] Trace successful low-level system-font file opens through android32 Bionic wrappers.
+- [x] Serve the original APK `TextStyles_android.css` without rewriting it.
+- [x] Bundle and install Droid Sans Regular, Bold and Fallback from launcher ROMFS.
+- [x] Map `/system/fonts/` to a real port-owned font directory and preserve each requested filename.
+- [x] Validate the installed TTF file size and CRC, and trace Android system-font paths through android32.
 - [x] Provide one EAMIO writable root for all three storage getters, chosen by a write-probe.
 - [x] Implement AudioCore startup before NativeOnCreate.
 - [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
 - [x] Confirm EASP, EAThread, EAIO and EAMIO initialization completes on Switch.
 - [ ] Confirm EASP opens `resource_Android.cfg` and its `PackedFile` entries.
-- [ ] Confirm the Android text-style sheet loads and font faces are registered with `FontServer`.
-- [ ] Confirm game resource loading from the published tree, including the system-font fallback.
+- [ ] Confirm the original Android text-style sheet loads and the three Droid Sans faces register with `FontServer`.
+- [ ] Confirm game resource loading from the published tree alongside the separate system-font directory.
 - [ ] Capture the first visible rendered game frame and reach the main menu.
 
-**State:** EA subsystem startup and surface callbacks are confirmed. The latest hardware run confirmed the generated EASP CSS sidecar is used but still crashed with `FontServer::GetFont() == NULL`. Its log exposed six `/system/fonts/` directory requests incorrectly redirected to a regular TTF. `main` now maps that directory to `assets/published/fonts/` and leaves per-file redirects pointing to Eurostile, with successful file-open tracing. This last change is awaiting build and hardware retest. The five `bad method ID 0x0` warnings are a separate unresolved JNI item.
+**State:** EA subsystem startup and surface callbacks are confirmed. The latest hardware run predates the Droid Sans import and still crashes with `FontServer::GetFont() == NULL`. The current implementation branch packages the three matching Droid Sans files in the launcher NRO, installs them outside the replaceable published tree, and maps Android directory/file requests to the correct local paths. The original APK stylesheet is no longer rewritten. This source change still needs a CI build and a new hardware run; the five `bad method ID 0x0` warnings remain a separate unresolved JNI item.
 
 ## M4 — Graphics, audio and controls
 
