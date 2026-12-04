@@ -200,14 +200,20 @@ static MeAssetFile *me_asset_open(const char *name) {
 }
 
 static jvalue me_main_activity_get_instance(JObj *self, const jvalue *args,
-                                            const JMethod *method) {
+                                             const JMethod *method) {
     (void)self; (void)args; (void)method;
+    static unsigned announced;
+    if (!announced++)
+        debugPrintf("[me/jni] MainActivity.GetInstance() -> shim\n");
     return jv_l(jni_singleton("com/ea/blast/MainActivity"));
 }
 
 static jvalue me_main_activity_get_assets(JObj *self, const jvalue *args,
                                           const JMethod *method) {
     (void)self; (void)args; (void)method;
+    static unsigned announced;
+    if (!announced++)
+        debugPrintf("[me/jni] MainActivity.getAssets() -> AssetManager shim\n");
     return jv_l(jni_singleton("android/content/res/AssetManager"));
 }
 
