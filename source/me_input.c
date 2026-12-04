@@ -97,6 +97,7 @@ static float g_prev_lx, g_prev_ly, g_prev_rx, g_prev_ry;
 /* Menu cursor. Coordinates use the current android32 window dimensions. */
 static int g_cursor_visible;
 static int g_cursor_down;
+static int g_touch_down;
 static int g_cursor_dx;
 static int g_cursor_dy;
 static float g_cursor_x;
@@ -126,6 +127,38 @@ static void me_dispatch_pointer(int raw_event) {
     if (g_pointer)
         g_pointer(g_jni_env, (void *)0x42424242, raw_event,
                   MODULE_TOUCHSCREEN, POINTER_ID, g_cursor_x, g_cursor_y);
+}
+
+static void me_touch_poll(void) {
+    HidTouchScreenState state = {0};
+    const size_t samples = hidGetTouchScreenStates(&state, 1);
+
+    if (samples > 0 && state.count > 0) {
+        int width = 1280, height = 720;
+        dcr_window_size(&width, &height);
+        if (width < 1) width = 1280;
+        if (height < 1) height = 720;
+
+        const HidTouchState *touch = &state.touches[0];
+        g_cursor_x = (float)touch->x * (float)width / 1280.0f;
+        g_cursor_y = (float)touch->y * (float)height / 720.0f;
+        if (g_cursor_x < 0.0f) g_cursor_x = 0.0f;
+        if (g_cursor_y < 0.0f) g_cursor_y = 0.0f;
+        if (g_cursor_x > (float)(width - 1)) g_cursor_x = (float)(width - 1);
+        if (g_cursor_y > (float)(height - 1)) g_cursor_y = (float)(height - 1);
+
+        /* Physical touch takes priority over the controller-driven cursor. */
+        if (!g_touch_down) {
+            me_cursor_hide();
+            me_dispatch_pointer(POINTER_DOWN);
+            g_touch_down = 1;
+        } else {
+            me_dispatch_pointer(POINTER_MOVE);
+        }
+    } else if (g_touch_down) {
+        me_dispatch_pointer(POINTER_UP);
+        g_touch_down = 0;
+    }
 }
 
 static void me_cursor_show(void) {
@@ -294,6 +327,7 @@ void me_input_init(so_module *module) {
     g_motion = (MeMotionFn)motion;
     g_pointer = (MePointerFn)pointer;
 
+    hidInitializeTouchScreen();
     rt_pad_setup(1, 1);
     rt_pad_slot(&g_handheld, RT_PAD_HANDHELD);
     rt_pad_slot(&g_player, 0);
@@ -301,10 +335,15 @@ void me_input_init(so_module *module) {
     g_active_pad = NULL;
     g_previous_raw_buttons = 0;
     g_previous_logical_buttons = 0;
+    if (g_touch_down) {
+        me_dispatch_pointer(POINTER_UP);
+        g_touch_down = 0;
+    }
     g_last_lx = g_last_ly = g_last_rx = g_last_ry = 0.0f;
     g_prev_lx = g_prev_ly = g_prev_rx = g_prev_ry = 0.0f;
     g_cursor_visible = 1;
     g_cursor_down = 0;
+    g_touch_down = 0;
     g_cursor_dx = g_cursor_dy = 0;
     g_cursor_x = 320.0f;
     g_cursor_y = 240.0f;
@@ -321,6 +360,7 @@ void me_input_init(so_module *module) {
 }
 
 void me_input_poll(void) {
+    me_touch_poll();
     padUpdate(&g_handheld);
     padUpdate(&g_player);
 
