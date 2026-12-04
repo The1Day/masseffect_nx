@@ -80,9 +80,9 @@ The setup stage extracts this content into the port's game directory. The suppli
 
 The launcher build packages the following Android font files from [jenskutilek/free-fonts](https://github.com/jenskutilek/free-fonts):
 
-- `DroidSans.ttf` — Droid Sans Regular (193,212 bytes).
-- `DroidSans-Bold.ttf` — Droid Sans Bold (194,218 bytes).
-- `DroidSansFallback.ttf` — Droid Sans Fallback (3,133,274 bytes).
+- `DroidSans.ttf` — Droid Sans Regular (190,044 bytes).
+- `DroidSans-Bold.ttf` — Droid Sans Bold (191,032 bytes).
+- `DroidSansFallback.ttf` — Droid Sans Fallback (3,081,908 bytes).
 
 The font files are copied byte-for-byte from the upstream repository. The launcher NRO carries them in its ROMFS; first-run setup installs them under `assets/system_fonts/` and installs the Apache 2.0 license and attribution under `licenses/DroidSans/`. The fallback TTF is stored in the source tree as fixed-size Base64 parts and assembled by `launcher/romfs_extras.sh` during the launcher build. The generated ROMFS entry is the ordinary binary TTF.
 

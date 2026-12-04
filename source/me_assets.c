@@ -101,11 +101,11 @@ typedef struct MeSystemFont {
 
 static const MeSystemFont k_me_system_fonts[] = {
     { "me_DroidSans.ttf", "assets/system_fonts/DroidSans.ttf",
-      "fontreg", 193212, 0x2c2e9d06ul, 930, 944 },
+      "fontreg", 190044, 0xcf975d1cul, 930, 944 },
     { "me_DroidSans-Bold.ttf", "assets/system_fonts/DroidSans-Bold.ttf",
-      "fontbold", 194218, 0x3c846d43ul, 944, 958 },
+      "fontbold", 191032, 0x43f03845ul, 944, 958 },
     { "me_DroidSansFallback.ttf", "assets/system_fonts/DroidSansFallback.ttf",
-      "fontfallback", 3133274, 0x7795b5edul, 958, 980 },
+      "fontfallback", 3081908, 0x59275d03ul, 958, 980 },
 };
 
 static int me_system_font_matches(const MeSystemFont *font) {

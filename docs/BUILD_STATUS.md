@@ -7,9 +7,9 @@ Updated: 2026-12-04
 **The last verified CI baseline builds both Switch targets, and the first physical-Switch launch is confirmed.** The game has not yet reached a verified menu. The latest hardware dump predates the Droid Sans source changes and still reports a Data Abort at donor offset `0x83110C` in `EA::Text::Typesetter::UpdateFontSelection()`: the `FontServer::GetFont()` call returns `NULL`, and the following instruction dereferences that result.
 
 The earlier FreeType crash at donor offset `0x5F81E4` was traced to the missing Android font `/system/fonts/DroidSans.ttf`. The new implementation replaces the Eurostile workaround with the actual Droid Sans family from `jenskutilek/free-fonts`:
-- `DroidSans.ttf` — 193,212 bytes; internal family `Droid Sans`, subfamily `Regular`.
-- `DroidSans-Bold.ttf` — 194,218 bytes; internal family `Droid Sans`, subfamily `Bold`.
-- `DroidSansFallback.ttf` — 3,133,274 bytes; internal family `Droid Sans Fallback`, subfamily `Regular`.
+- `DroidSans.ttf` — 190,044 bytes; internal family `Droid Sans`, subfamily `Regular`.
+- `DroidSans-Bold.ttf` — 191,032 bytes; internal family `Droid Sans`, subfamily `Bold`.
+- `DroidSansFallback.ttf` — 3,081,908 bytes; internal family `Droid Sans Fallback`, subfamily `Regular`.
 
 The launcher NRO carries these files in ROMFS. Setup copies them to `assets/system_fonts/`, which is outside `assets/published/` and therefore survives replacement of the user's published archive. Setup validates the exact file sizes and CRCs. The Apache 2.0 license and font attribution are also carried in the NRO and installed under `licenses/DroidSans/`.
 
