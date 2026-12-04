@@ -76,7 +76,9 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Add AudioTrack JNI methods and bounded 44.1 → 48 kHz PCM audio path.
 - [x] Map Nintendo controller buttons to the donor's expected Android keycodes.
 - [x] Map Switch sticks to the donor-specific generic-motion export.
-- [x] Add d-pad menu navigation and touchscreen pointer down/up.
+- [x] Add D-pad/controller virtual-pointer menu navigation.
+- [x] Add native Switch touchscreen pointer down/move/up forwarding.
+- [x] Match Nintendo face-button positions (A confirm, B cancel) and invert left-stick Y for forward/back movement.
 - [x] Add focus lost/gained input reset and audio pause.
 - [x] Add the guarded donor orientation-completion handshake after present.
 - [x] Gate HID callbacks until the orientation wait flag is acknowledged.
