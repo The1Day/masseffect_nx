@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -67,6 +68,109 @@ static int me_safe_zip_relative(const char *path) {
         p = end ? end + 1 : p + n;
     }
     return 1;
+}
+
+static void me_prepare_easp_text_styles(void) {
+    char source_path[512], output_path[512], temp_path[544];
+    rt_root_path(source_path, sizeof(source_path),
+                 "assets/EASP/TextStyles_android.css");
+    rt_root_path(output_path, sizeof(output_path),
+                 "assets/EASP/TextStyles_switch.css");
+
+    long source_size = rt_file_size(source_path);
+    if (source_size <= 0 || source_size > 65536)
+        fatal_error("EASP TextStyles_android.css is missing or has an invalid size.");
+
+    FILE *in = fopen(source_path, "rb");
+    if (!in)
+        fatal_error("Could not read EASP TextStyles_android.css.");
+    char *source = (char *)malloc((size_t)source_size + 1);
+    if (!source) {
+        fclose(in);
+        fatal_error("Out of memory preparing EASP text styles.");
+    }
+    size_t got = fread(source, 1, (size_t)source_size, in);
+    int read_error = ferror(in);
+    fclose(in);
+    if (got != (size_t)source_size || read_error) {
+        free(source);
+        fatal_error("Could not read the complete EASP text style sheet.");
+    }
+    source[source_size] = '\0';
+
+    /* The APK CSS requests Android's Droid Sans families, but this title's
+     * published tree supplies EurostileLTStd.ttf instead. The Switch path
+     * redirect makes that file readable under the Android font filenames;
+     * align the CSS family selector with the TTF's actual name-table family
+     * ("Eurostile LT Std") so FontServer::GetFont can resolve the face.
+     * Keep the original APK asset untouched and serve this sidecar instead.
+     */
+    static const char from[] =
+        "font-family:\"Droid Sans\", \"Droid Sans Fallback\";";
+    static const char to[] = "font-family:\"Eurostile LT Std\";";
+    const size_t from_len = sizeof(from) - 1;
+    const size_t to_len = sizeof(to) - 1;
+    char *output = (char *)malloc((size_t)source_size + 1);
+    if (!output) {
+        free(source);
+        fatal_error("Out of memory rewriting EASP text styles.");
+    }
+
+    size_t src = 0, dst = 0;
+    unsigned replacements = 0;
+    while (src < (size_t)source_size) {
+        if (src + from_len <= (size_t)source_size &&
+            !memcmp(source + src, from, from_len)) {
+            memcpy(output + dst, to, to_len);
+            dst += to_len;
+            src += from_len;
+            replacements++;
+        } else {
+            output[dst++] = source[src++];
+        }
+    }
+    output[dst] = '\0';
+    free(source);
+
+    if (!replacements) {
+        free(output);
+        fatal_error("EASP text styles do not contain the expected Droid Sans family declarations.");
+    }
+
+    mz_uint32 output_crc = (mz_uint32)mz_crc32(0, (const unsigned char *)output,
+                                                (mz_uint)dst);
+    if (rt_file_size(output_path) == (long)dst &&
+        rt_crc_of_file(output_path) == (unsigned long)output_crc) {
+        free(output);
+        return;
+    }
+
+    int n = snprintf(temp_path, sizeof(temp_path), "%s.part", output_path);
+    if (n <= 0 || (size_t)n >= sizeof(temp_path)) {
+        free(output);
+        fatal_error("EASP text style sidecar path is too long.");
+    }
+    FILE *out = fopen(temp_path, "wb");
+    if (!out) {
+        free(output);
+        fatal_error("Could not create the Switch EASP text style sidecar.");
+    }
+    int ok = fwrite(output, 1, dst, out) == dst;
+    if (fclose(out) != 0)
+        ok = 0;
+    free(output);
+    if (!ok) {
+        unlink(temp_path);
+        fatal_error("Could not write the Switch EASP text style sidecar.");
+    }
+    unlink(output_path);
+    if (rename(temp_path, output_path) != 0) {
+        unlink(temp_path);
+        fatal_error("Could not install the Switch EASP text style sidecar.");
+    }
+
+    debugPrintf("[me/font] prepared Switch EASP styles: %u Droid Sans family selectors -> Eurostile LT Std\n",
+                replacements);
 }
 
 static int me_check_published_sentinels(void) {
@@ -231,6 +335,7 @@ void me_extract_apk_assets(RtSetupCtx *ctx) {
     if (!needs_extract) {
         debugPrintf("[me] APK assets/ tree already matches (%u files)\n",
                     (unsigned)asset_count);
+        me_prepare_easp_text_styles();
         return;
     }
 
@@ -264,6 +369,7 @@ void me_extract_apk_assets(RtSetupCtx *ctx) {
                        (unsigned long)total_bytes);
     debugPrintf("[me] extracted APK assets/ (%u files, %llu MB)\n",
                 (unsigned)done, (unsigned long long)(total_bytes >> 20));
+    me_prepare_easp_text_styles();
 }
 
 void me_extract_published(RtSetupCtx *ctx) {
