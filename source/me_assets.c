@@ -194,9 +194,8 @@ static int me_check_published_sentinels(void) {
 /* The APK's dex class list describes Java classes that exist on Android.
  * This port also provides a small set of native-backed Java shims that are
  * deliberately not implemented by dex code. android32's FindClass honours
- * classes.txt strictly once it exists, so these port-owned classes must be
- * listed there or GetStaticMethodID returns NULL before our JMethodDef table
- * can dispatch the registered callback.
+ * classes.txt strictly once it exists, so any port-owned class absent from
+ * dex must be added before the native library asks FindClass for it.
  *
  * This step runs RT_STEP_WITH_ZIP, after android32 has generated classes.txt.
  * Adding only missing exact lines is idempotent and does not alter the source
