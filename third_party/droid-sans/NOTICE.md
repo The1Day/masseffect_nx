@@ -1,7 +1,17 @@
-# Font redistribution status
+# Droid Sans attribution notice
 
-No font binaries are currently distributed by this repository.
+The Droid Sans font family was designed by Steve Matteson and commissioned by Google for use in Android. The fonts are distributed under the Apache License, Version 2.0.
 
-An earlier experimental change imported Droid Sans files from a third-party font collection. The collection's Apache 2.0 statement alone was not treated as sufficient proof of the redistribution status of every underlying font artifact. The binary files and Base64 encodings were therefore removed pending verification of the original upstream provenance and applicable notices.
+Source repository: https://github.com/jenskutilek/free-fonts
 
-Do not infer that this port currently ships Droid Sans. The font delivery mechanism must be revisited before a public release build.
+Audited upstream revision: `d237bdc2d0a170a5cab9251558b52a85be7bab57`
+
+Files included in this directory:
+
+| Local file | Upstream path |
+|---|---|
+| `DroidSans.ttf` | `Droid/Droid Sans/TTF/DroidSans.ttf` |
+| `DroidSans-Bold.ttf` | `Droid/Droid Sans/TTF/DroidSans-Bold.ttf` |
+| `DroidSansFallback.ttf` | `Droid/Droid Sans Fallback/DroidSansFallback.ttf` |
+
+The complete Apache License 2.0 text is included in `LICENSE.txt`. The Droid Sans font files remain subject to that license and are excluded from the top-level MIT license.
