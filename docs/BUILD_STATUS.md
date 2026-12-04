@@ -47,7 +47,7 @@ CI #130 completed the donor audit and import checks, libnx32 and Mesa32 setup, 3
 | Asset JNI | InputStream, AssetManager, AssetFileDescriptor operations | Compiles; game resource access not device-tested |
 | Audio | AudioTrack JNI, PCM16 ring, 44.1 → 48 kHz resampling, audout pump, AudioCore init | Compiles; no Switch playback test |
 | Graphics | EGL window surface and GLES2 context; frame present; GLES2 cursor overlay | Hardware log confirms EGL context and one successful eglSwapBuffers; visible game content is unverified |
-| Input | Switch keys, Gamepad generic-motion, d-pad touchscreen cursor, focus reset | Compiles; no physical input test |
+| Input | Nintendo face-button layout, inverted left-stick Y, Gamepad generic-motion, controller virtual cursor and native Switch touchscreen pointer events | Source updated; CI build and physical input retest pending |
 | Frame lifecycle | NativeOnCreate, NativeOnSurfaceCreated, NativeOnSurfaceChanged and applet frame-loop entry | Hardware log confirms lifecycle callbacks and frame-loop entry; rendered game frame/menu remain unverified |
 
 ## Donor and asset audit evidence
