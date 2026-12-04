@@ -54,6 +54,8 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [x] Generate a Switch EASP stylesheet mapping Droid Sans CSS family selectors to the shipped Eurostile TTF's actual family name.
 - [x] Serve the generated stylesheet instead of modifying the original APK CSS.
 - [x] Log Android `/system/fonts/*` redirects to the Eurostile fallback.
+- [x] Distinguish `/system/fonts/` directory enumeration from individual TTF file redirects.
+- [x] Trace successful low-level system-font file opens through android32 Bionic wrappers.
 - [x] Provide one EAMIO writable root for all three storage getters, chosen by a write-probe.
 - [x] Implement AudioCore startup before NativeOnCreate.
 - [x] Wire NativeOnCreate and NativeOnSurfaceCreated.
@@ -63,7 +65,7 @@ Milestones track evidence, not code presence alone. A compiled adapter is not pr
 - [ ] Confirm game resource loading from the published tree, including the system-font fallback.
 - [ ] Capture the first visible rendered game frame and reach the main menu.
 
-**State:** EA subsystem startup and NativeOnCreate/surface callbacks are confirmed. The latest dump still shows a null font result in `Typesetter::UpdateFontSelection()`. APK CSS requested Droid Sans families while the only supplied published TTF is Eurostile LT Std; `main` now creates a family-name-compatible stylesheet sidecar and logs system-font redirects. This source change has not yet passed CI or hardware retest. The five `bad method ID 0x0` warnings are a separate unresolved JNI item; `MainActivity` is present in the APK DEX, so its absence is not the established explanation.
+**State:** EA subsystem startup and surface callbacks are confirmed. The latest hardware run confirmed the generated EASP CSS sidecar is used but still crashed with `FontServer::GetFont() == NULL`. Its log exposed six `/system/fonts/` directory requests incorrectly redirected to a regular TTF. `main` now maps that directory to `assets/published/fonts/` and leaves per-file redirects pointing to Eurostile, with successful file-open tracing. This last change is awaiting build and hardware retest. The five `bad method ID 0x0` warnings are a separate unresolved JNI item.
 
 ## M4 — Graphics, audio and controls
 
