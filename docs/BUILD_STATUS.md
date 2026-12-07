@@ -10,9 +10,9 @@ Updated: 2026-12-08
 
 ## Build
 
-The GitHub Actions workflow validates donor import coverage and builds the 32-bit payload. The latest recorded workflow run completed successfully.
+GitHub Actions validates donor import coverage, builds the 32-bit payload, then builds the 64-bit NRO launcher through the shared android32 launcher script and the `devkitpro/devkita64` Docker image. The workflow verifies that the payload files and `launcher/masseffect_nx.nro` exist before uploading them together as the `masseffect_nx-build` artifact.
 
-The 64-bit NRO launcher is built separately with `sh launcher/build.sh`. It uses the tracked `launcher/icon.jpg` artwork. That artwork is official Mass Effect: Infiltrator material and is not covered by the repository's MIT license; see [LICENSING.md](LICENSING.md).
+The launcher uses the tracked `launcher/icon.jpg` artwork. That artwork is official Mass Effect: Infiltrator material and is not covered by the repository's MIT license; see [LICENSING.md](LICENSING.md).
 
 A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware.
 
