@@ -13,15 +13,20 @@ The top-level [MIT License](../LICENSE) applies only to original code and docume
 
 The repository's MIT license does not replace or override third-party licenses.
 
-## Game files and trademarks
+## Launcher artwork
+
+`launcher/icon.jpg` is included in this repository and contains official Mass Effect: Infiltrator artwork, including EA / Mass Effect branding and character imagery.
+
+This artwork is not original project material, is not covered by the repository's MIT license, and is not being relicensed by this project. No permission or redistribution license from Electronic Arts is represented or implied. Its presence in the public repository is an acknowledged third-party rights risk. The project does not claim ownership of this artwork.
+
+## Other game files and trademarks
 
 This repository does not distribute:
 - commercial APKs or extracted native game libraries;
 - campaign data, textures, audio, UI artwork or other proprietary game resources;
-- official game logos, character artwork or EA branding;
 - user save data or other files containing personal/device information.
 
-Use your own legally obtained game files and keep them outside Git and public build artifacts.
+The launcher artwork described above is the explicit exception. Use your own legally obtained game files and keep them outside Git and public build artifacts.
 
 The project is an independent compatibility effort and is not affiliated with, endorsed by, or sponsored by Electronic Arts.
 
