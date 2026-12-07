@@ -1,4 +1,4 @@
-# Build the 32-bit payload using the pinned android32 runtime and toolchain releases.
+# Build the 32-bit payload and the 64-bit NRO launcher.
 # No game APK, native library or proprietary game data is required.
 name: build
 
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
 
@@ -59,13 +59,24 @@ jobs:
       - name: Build the 32-bit payload
         run: sh ./build.sh
 
+      - name: Build the 64-bit NRO launcher
+        run: sh ./launcher/build.sh
+
+      - name: Verify release outputs
+        run: |
+          test -s masseffect_nx.nsp
+          test -s masseffect_nx.build
+          test -s launcher/masseffect_nx.nro
+          file launcher/masseffect_nx.nro
+          ls -lh masseffect_nx.nsp masseffect_nx.build launcher/masseffect_nx.nro
+
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: masseffect_nx-build
-          if-no-files-found: warn
+          if-no-files-found: error
           path: |
             masseffect_nx.nsp
             masseffect_nx.build
             build/masseffect_nx.map
+            launcher/masseffect_nx.nro
