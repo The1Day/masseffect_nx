@@ -10,7 +10,7 @@ This is an independent compatibility project. It is not affiliated with, endorse
 
 The port has been launched on a physical Nintendo Switch and gameplay has been reached. Left-stick movement has been verified after correcting the Y axis. The controller mapping follows Nintendo face-button positions: A confirms, B cancels, X and Y provide the remaining game actions.
 
-The 32-bit payload has built successfully in GitHub Actions. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware. Native touchscreen forwarding is present in the source but did not work in the latest hardware test and remains unresolved. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
+GitHub Actions builds both the 32-bit payload and the 64-bit NRO launcher. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware. Native touchscreen forwarding is present in the source but did not work in the latest hardware test and remains unresolved. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
 
 ## Requirements
 
@@ -69,15 +69,12 @@ The project uses [android32](https://github.com/aks796/android32) as a Git submo
 git clone --recurse-submodules https://github.com/The1Day/masseffect_nx.git
 cd masseffect_nx
 ./build.sh
-```
-
-The GitHub Actions workflow validates donor import coverage and builds the 32-bit payload. The 64-bit NRO launcher is built separately:
-
-```sh
 sh launcher/build.sh
 ```
 
-The launcher build uses `launcher/icon.jpg`, which is tracked in this repository. This file contains official Mass Effect: Infiltrator artwork and is not covered by the repository's MIT license; see [Licensing](docs/LICENSING.md).
+The first command builds the 32-bit payload. The second builds the 64-bit NRO launcher using the shared `devkitpro/devkita64` Docker build environment. GitHub Actions runs both steps and uploads the payload and `launcher/masseffect_nx.nro` together as the `masseffect_nx-build` artifact.
+
+The launcher uses the tracked `launcher/icon.jpg`. This file contains official Mass Effect: Infiltrator artwork and is not covered by the repository's MIT license; see [Licensing](docs/LICENSING.md).
 
 ## Project layout
 
