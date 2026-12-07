@@ -1,6 +1,6 @@
 # Build and hardware status
 
-Updated: 2026-12-04
+Updated: 2026-12-08
 
 ## Confirmed on hardware
 
@@ -10,7 +10,9 @@ Updated: 2026-12-04
 
 ## Build
 
-The GitHub Actions workflow validates the donor import table and builds the 32-bit payload. The 64-bit NRO launcher is not built in CI because the repository intentionally does not distribute the original game's icon artwork. To build the launcher locally, supply an original `launcher/icon.jpg` (ignored by Git) and run `sh launcher/build.sh`.
+The GitHub Actions workflow validates donor import coverage and builds the 32-bit payload. The latest recorded workflow run completed successfully.
+
+The 64-bit NRO launcher is built separately with `sh launcher/build.sh`. It uses the tracked `launcher/icon.jpg` artwork. That artwork is official Mass Effect: Infiltrator material and is not covered by the repository's MIT license; see [LICENSING.md](LICENSING.md).
 
 A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware.
 
