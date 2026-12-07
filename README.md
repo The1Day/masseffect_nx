@@ -41,7 +41,7 @@ Keep the APK and external game data outside this repository. Do not upload them 
 
 1. Copy `masseffect_nx.nro` to `sd:/switch/masseffect_nx/`.
 2. Copy your APK (any file name ending in `.apk`) and `assets.zip` into the same folder.
-3. In sphaira: **Homebrew › Mass Effect: Infiltator › Install Forwarder**.
+3. In sphaira: **Homebrew › Mass Effect: Infiltrator › Install Forwarder**.
 4. Start the new icon on the HOME menu. The first start prepares the game's data inside the APK and unpacks its engine; it takes a few minutes, once.
 
 To update, replace the NRO in the folder and start the icon: the port updates itself.
