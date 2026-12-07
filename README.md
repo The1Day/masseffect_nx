@@ -10,7 +10,7 @@ This is an independent compatibility project. It is not affiliated with, endorse
 
 The port has been launched on a physical Nintendo Switch and gameplay has been reached. Left-stick movement has been verified after correcting the Y axis. The controller mapping follows Nintendo face-button positions: A confirms, B cancels, X and Y provide the remaining game actions.
 
-The 32-bit payload has built successfully in CI. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware. Native touchscreen forwarding is present in the source but did not work in the latest hardware test and remains unresolved. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
+The 32-bit payload has built successfully in GitHub Actions. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware. Native touchscreen forwarding is present in the source but did not work in the latest hardware test and remains unresolved. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
 
 ## Requirements
 
@@ -18,13 +18,13 @@ The 32-bit payload has built successfully in CI. A successful build confirms com
 - The project's build toolchain and Git submodules.
 - Your own legally obtained Android Gamepad edition of Mass Effect: Infiltrator and its corresponding external game data.
 
-This repository does **not** include the commercial APK, native game library, campaign data, textures, audio or other proprietary game resources.
+This repository does **not** include the commercial APK, native game library, campaign data, textures, audio or other proprietary game resources. The launcher artwork is a separate exception; see [Licensing](docs/LICENSING.md).
 
 ## User-provided game data
 
 This port targets the v1.0.58 gamepad build:
 
-```sh
+```text
 lib/armeabi/libMassEffect.so
 SHA1 ea58b733d3d267ab639431b50539542faa43f0d0
 ```
@@ -46,8 +46,7 @@ Keep the APK and external game data outside this repository. Do not upload them 
 
 To update, replace the NRO in the folder and start the icon: the port updates itself.
 
-To remove it, delete `sd:/switch/masseffect_nx/` and the folder under
-`atmosphere/contents/` named in `title_id.txt`.
+To remove it, delete `sd:/switch/masseffect_nx/` and the corresponding title directory under `sd:/atmosphere/contents/`. Identify the title ID from the installed forwarder or its generated `title_id.txt` file, if present.
 
 ## Controls
 
@@ -72,13 +71,13 @@ cd masseffect_nx
 ./build.sh
 ```
 
-The 32-bit payload is built from the repository and the pinned runtime. The 64-bit NRO launcher additionally requires a local `launcher/icon.jpg`; official game artwork is intentionally not distributed. Place an original icon at that path before running:
+The GitHub Actions workflow validates donor import coverage and builds the 32-bit payload. The 64-bit NRO launcher is built separately:
 
 ```sh
 sh launcher/build.sh
 ```
 
-GitHub Actions builds the 32-bit payload. The 64-bit launcher is built locally and requires a locally supplied `launcher/icon.jpg`; launcher artwork is not intended for redistribution by this repository.
+The launcher build uses `launcher/icon.jpg`, which is tracked in this repository. This file contains official Mass Effect: Infiltrator artwork and is not covered by the repository's MIT license; see [Licensing](docs/LICENSING.md).
 
 ## Project layout
 
