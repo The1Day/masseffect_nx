@@ -4,13 +4,6 @@ Unofficial homebrew port of the Android Gamepad edition of **Mass Effect: Infilt
 
 This is an independent compatibility project. It is not affiliated with, endorsed by, or sponsored by Electronic Arts.
 
-This directory targets the v1.0.58 gamepad build:
-
-```sh
-lib/armeabi/libMassEffect.so
-SHA1 ea58b733d3d267ab639431b50539542faa43f0d0
-```
-
 ## Status
 
 **Experimental — boots into gameplay on tested hardware.**
@@ -29,7 +22,14 @@ This repository does **not** include the commercial APK, native game library, ca
 
 ## User-provided game data
 
-The port expects the Android Gamepad edition and its package-specific published data. The expected external directory is:
+This port targets the v1.0.58 gamepad build:
+
+```sh
+lib/armeabi/libMassEffect.so
+SHA1 ea58b733d3d267ab639431b50539542faa43f0d0
+```
+
+The port expects the Android Gamepad edition and its package-specific published data (assets.zip). The expected external directory is:
 
 ```text
 Android/data/com.ea.games.meinfiltrator_gamepad/published/
