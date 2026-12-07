@@ -1,0 +1,71 @@
+# Build the 32-bit payload using the pinned android32 runtime and toolchain releases.
+# No game APK, native library or proprietary game data is required.
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Validate donor import coverage
+        run: python3 runtime/tools/gen_imports.py --port . --check
+
+      - name: Install libnx32
+        run: |
+          mkdir -p "$RUNNER_TEMP/libnx32"
+          gh release download --repo aks796/libnx32 --pattern 'libnx32.zip' --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/libnx32.zip" -d "$RUNNER_TEMP/libnx32"
+          lib="$(find "$RUNNER_TEMP/libnx32" -path '*/lib/libnx.a' | head -n 1)"
+          [ -n "$lib" ] || { echo "no lib/libnx.a in libnx32.zip"; find "$RUNNER_TEMP/libnx32" | head -n 40; exit 1; }
+          prefix="$(dirname "$(dirname "$lib")")"
+          [ -f "$prefix/include/switch.h" ] || { echo "no include/switch.h next to $lib"; exit 1; }
+          echo "DCR_LIBNX32=$prefix" >> "$GITHUB_ENV"
+          echo "libnx32 at $prefix"
+
+      - name: Install mesa32
+        run: |
+          mkdir -p "$RUNNER_TEMP/mesa32"
+          gh release download --repo aks796/mesa32 --pattern 'mesa32.zip' --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/mesa32.zip" -d "$RUNNER_TEMP/mesa32"
+          lib="$(find "$RUNNER_TEMP/mesa32" -path '*/lib/libEGL.a' | head -n 1)"
+          [ -n "$lib" ] || { echo "no lib/libEGL.a in mesa32.zip"; find "$RUNNER_TEMP/mesa32" | head -n 40; exit 1; }
+          prefix="$(dirname "$(dirname "$lib")")"
+          mkdir -p portlibs32
+          cp -R "$prefix/lib" "$prefix/include" portlibs32/
+          ls portlibs32/lib
+
+      - name: Allow the container to write into the checkout
+        run: chmod -R a+rwX "$GITHUB_WORKSPACE"
+
+      - name: Build the 32-bit payload
+        run: sh ./build.sh
+
+      - name: Upload build outputs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: masseffect_nx-build
+          if-no-files-found: warn
+          path: |
+            masseffect_nx.nsp
+            masseffect_nx.build
+            build/masseffect_nx.map
