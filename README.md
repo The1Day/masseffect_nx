@@ -14,7 +14,7 @@ The 32-bit payload has built successfully in CI. A successful build confirms com
 
 ## Requirements
 
-- Nintendo Switch running a homebrew-compatible environment.
+- A Switch with Atmosphère and [sphaira](https://github.com/NaGaa95/sphaira)
 - The project's build toolchain and Git submodules.
 - Your own legally obtained Android Gamepad edition of Mass Effect: Infiltrator and its corresponding external game data.
 
@@ -36,6 +36,18 @@ Android/data/com.ea.games.meinfiltrator_gamepad/published/
 ```
 
 Keep the APK and external game data outside this repository. Do not upload them to GitHub or attach them to public issues.
+
+## Installing
+
+1. Copy `masseffect_nx.nro` to `sd:/switch/masseffect_nx/`.
+2. Copy your APK (any file name ending in `.apk`) and `assets.zip` into the same folder.
+3. In sphaira: **Homebrew › Mass Effect: Infiltator › Install Forwarder**.
+4. Start the new icon on the HOME menu. The first start prepares the game's data inside the APK and unpacks its engine; it takes a few minutes, once.
+
+To update, replace the NRO in the folder and start the icon: the port updates itself.
+
+To remove it, delete `sd:/switch/masseffect_nx/` and the folder under
+`atmosphere/contents/` named in `title_id.txt`.
 
 ## Controls
 
