@@ -82,6 +82,7 @@ Do not attach APKs, native libraries, game archives, save files or copyrighted g
 
 - [android32](https://github.com/aks796/android32) — shared Horizon ARM32 runtime.
 - [Dead Space NX](https://github.com/hazevauks/deadspace_nx) — structural reference for an android32-based Switch port.
+- [masseffect-vita](https://github.com/v-atamanenko/masseffect-vita) — reference for some functions.
 - [Droid Sans fonts](third_party/droid-sans/README.md) — Apache License 2.0; attribution and license are included.
 
 See [docs/LICENSING.md](docs/LICENSING.md) for the project's licensing boundaries.
