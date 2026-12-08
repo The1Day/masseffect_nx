@@ -36,10 +36,10 @@ enum {
 };
 
 enum {
-    POINTER_DOWN = 0x6000c,
-    POINTER_MOVE = 0x4000c,
-    POINTER_UP = 0x8000c,
-    POINTER_ID = 3
+    POINTER_DOWN = 0x6000e,
+    POINTER_MOVE = 0x4000e,
+    POINTER_UP = 0x8000e,
+    POINTER_ID_CURSOR = 0
 };
 
 enum {
@@ -98,6 +98,7 @@ static float g_prev_lx, g_prev_ly, g_prev_rx, g_prev_ry;
 static int g_cursor_visible;
 static int g_cursor_down;
 static int g_touch_down;
+static int g_touch_pointer_id;
 static int g_cursor_dx;
 static int g_cursor_dy;
 static float g_cursor_x;
@@ -123,10 +124,10 @@ static void me_dispatch_key(int key, int down) {
         fn(g_jni_env, (void *)0x42424242, MODULE_KEYBOARD, key, 1);
 }
 
-static void me_dispatch_pointer(int raw_event) {
+static void me_dispatch_pointer(int raw_event, int pointer_id) {
     if (g_pointer)
         g_pointer(g_jni_env, (void *)0x42424242, raw_event,
-                  MODULE_TOUCHSCREEN, POINTER_ID, g_cursor_x, g_cursor_y);
+                  MODULE_TOUCHSCREEN, pointer_id, g_cursor_x, g_cursor_y);
 }
 
 static void me_cursor_hide(void);
@@ -152,13 +153,14 @@ static void me_touch_poll(void) {
         /* Physical touch takes priority over the controller-driven cursor. */
         if (!g_touch_down) {
             me_cursor_hide();
-            me_dispatch_pointer(POINTER_DOWN);
+            g_touch_pointer_id = (int)touch->finger_id;
+            me_dispatch_pointer(POINTER_DOWN, g_touch_pointer_id);
             g_touch_down = 1;
         } else {
-            me_dispatch_pointer(POINTER_MOVE);
+            me_dispatch_pointer(POINTER_MOVE, g_touch_pointer_id);
         }
     } else if (g_touch_down) {
-        me_dispatch_pointer(POINTER_UP);
+        me_dispatch_pointer(POINTER_UP, g_touch_pointer_id);
         g_touch_down = 0;
     }
 }
@@ -180,7 +182,7 @@ static void me_cursor_show(void) {
 
 static void me_cursor_hide(void) {
     if (g_cursor_down) {
-        me_dispatch_pointer(POINTER_UP);
+        me_dispatch_pointer(POINTER_UP, POINTER_ID_CURSOR);
         g_cursor_down = 0;
     }
     g_cursor_visible = 0;
@@ -191,7 +193,7 @@ static void me_cursor_hide(void) {
 static void me_cursor_tap(int down) {
     if (!g_cursor_visible)
         return;
-    me_dispatch_pointer(down ? POINTER_DOWN : POINTER_UP);
+    me_dispatch_pointer(down ? POINTER_DOWN : POINTER_UP, POINTER_ID_CURSOR);
     g_cursor_down = down;
 }
 
@@ -219,7 +221,7 @@ static void me_cursor_poll(void) {
     if (g_cursor_y > (float)(height - 1)) g_cursor_y = (float)(height - 1);
 
     if (g_cursor_down)
-        me_dispatch_pointer(POINTER_MOVE);
+        me_dispatch_pointer(POINTER_MOVE, POINTER_ID_CURSOR);
 }
 
 static void me_dispatch_button_changes(u64 raw_buttons) {
@@ -412,7 +414,7 @@ void me_input_reset(void) {
     }
     me_cursor_hide();
     if (g_touch_down) {
-        me_dispatch_pointer(POINTER_UP);
+        me_dispatch_pointer(POINTER_UP, g_touch_pointer_id);
         g_touch_down = 0;
     }
     g_active_pad = NULL;
