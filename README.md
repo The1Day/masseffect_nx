@@ -10,7 +10,7 @@ This is an independent compatibility project. It is not affiliated with, endorse
 
 The port has been launched on a physical Nintendo Switch and gameplay has been reached. Left-stick movement has been verified after correcting the Y axis. The controller mapping follows Nintendo face-button positions: A confirms, B cancels, X and Y provide the remaining game actions.
 
-GitHub Actions builds both the 32-bit payload and the 64-bit NRO launcher. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware. Native touchscreen forwarding is present in the source but did not work in the latest hardware test and remains unresolved. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
+GitHub Actions builds both the 32-bit payload and the 64-bit NRO launcher. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware. Full controller coverage, audio, save/load, suspend/resume and long-session stability have not all been verified.
 
 ## Requirements
 
