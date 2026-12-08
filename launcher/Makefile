@@ -1,7 +1,7 @@
 # 64-bit NRO launcher. It carries the 32-bit NSP payload.
 APP_TITLE    := Mass Effect: Infiltrator
 APP_AUTHOR   := The1Day
-APP_VERSION  := 0.1.0
+APP_VERSION  := 0.1.1
 TARGET       := masseffect_nx
 PORT_PAYLOAD := masseffect_nx
 
