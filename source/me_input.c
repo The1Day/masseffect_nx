@@ -398,7 +398,8 @@ void me_input_poll(void) {
     /* Switch HID reports positive Y downward; the donor expects forward/up negative. */
     const float ly = -me_axis_curve(sticks[1], 0.13f, 0.992f);
     const float rx = me_axis_curve(sticks[2], 0.12f, 1.0f);
-    const float ry = me_axis_curve(sticks[3], 0.12f, 1.0f);
+    /* Match the donor's expected vertical direction, as with the left stick. */
+    const float ry = -me_axis_curve(sticks[3], 0.12f, 1.0f);
 
     me_dispatch_motion(lx, ly, rx, ry);
     me_cursor_poll();
