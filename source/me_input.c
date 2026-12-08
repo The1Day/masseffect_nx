@@ -39,7 +39,8 @@ enum {
     POINTER_DOWN = 0x6000e,
     POINTER_MOVE = 0x4000e,
     POINTER_UP = 0x8000e,
-    POINTER_ID_CURSOR = 0
+    POINTER_ID_CURSOR = 0,
+    MAX_TOUCH_POINTS = 16
 };
 
 enum {
@@ -97,8 +98,9 @@ static float g_prev_lx, g_prev_ly, g_prev_rx, g_prev_ry;
 /* Menu cursor. Coordinates use the current android32 window dimensions. */
 static int g_cursor_visible;
 static int g_cursor_down;
-static int g_touch_down;
-static int g_touch_pointer_id;
+static int g_touch_active[MAX_TOUCH_POINTS];
+static float g_touch_x[MAX_TOUCH_POINTS];
+static float g_touch_y[MAX_TOUCH_POINTS];
 static int g_cursor_dx;
 static int g_cursor_dy;
 static float g_cursor_x;
@@ -135,6 +137,7 @@ static void me_cursor_hide(void);
 static void me_touch_poll(void) {
     HidTouchScreenState state = {0};
     const size_t samples = hidGetTouchScreenStates(&state, 1);
+    int seen[MAX_TOUCH_POINTS] = {0};
 
     if (samples > 0 && state.count > 0) {
         int width = 1280, height = 720;
@@ -142,26 +145,47 @@ static void me_touch_poll(void) {
         if (width < 1) width = 1280;
         if (height < 1) height = 720;
 
-        const HidTouchState *touch = &state.touches[0];
-        g_cursor_x = (float)touch->x * (float)width / 1280.0f;
-        g_cursor_y = (float)touch->y * (float)height / 720.0f;
-        if (g_cursor_x < 0.0f) g_cursor_x = 0.0f;
-        if (g_cursor_y < 0.0f) g_cursor_y = 0.0f;
-        if (g_cursor_x > (float)(width - 1)) g_cursor_x = (float)(width - 1);
-        if (g_cursor_y > (float)(height - 1)) g_cursor_y = (float)(height - 1);
+        /* The game accepts independent Android pointer IDs. Reserve ID 0
+         * for the controller cursor and map hardware finger IDs to 1..16. */
+        for (u32 i = 0; i < state.count; i++) {
+            const HidTouchState *touch = &state.touches[i];
+            const u32 finger_id = touch->finger_id;
+            if (finger_id >= MAX_TOUCH_POINTS)
+                continue;
 
-        /* Physical touch takes priority over the controller-driven cursor. */
-        if (!g_touch_down) {
-            me_cursor_hide();
-            g_touch_pointer_id = (int)touch->finger_id;
-            me_dispatch_pointer(POINTER_DOWN, g_touch_pointer_id);
-            g_touch_down = 1;
-        } else {
-            me_dispatch_pointer(POINTER_MOVE, g_touch_pointer_id);
+            const int pointer_id = (int)finger_id + 1;
+            float x = (float)touch->x * (float)width / 1280.0f;
+            float y = (float)touch->y * (float)height / 720.0f;
+            if (x < 0.0f) x = 0.0f;
+            if (y < 0.0f) y = 0.0f;
+            if (x > (float)(width - 1)) x = (float)(width - 1);
+            if (y > (float)(height - 1)) y = (float)(height - 1);
+
+            seen[finger_id] = 1;
+            g_touch_x[finger_id] = x;
+            g_touch_y[finger_id] = y;
+            g_cursor_x = x;
+            g_cursor_y = y;
+
+            if (!g_touch_active[finger_id]) {
+                if (!finger_id)
+                    me_cursor_hide();
+                me_dispatch_pointer(POINTER_DOWN, pointer_id);
+                g_touch_active[finger_id] = 1;
+            } else {
+                me_dispatch_pointer(POINTER_MOVE, pointer_id);
+            }
         }
-    } else if (g_touch_down) {
-        me_dispatch_pointer(POINTER_UP, g_touch_pointer_id);
-        g_touch_down = 0;
+    }
+
+    /* Send UP independently for every finger that disappeared this sample. */
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) {
+        if (g_touch_active[i] && !seen[i]) {
+            g_cursor_x = g_touch_x[i];
+            g_cursor_y = g_touch_y[i];
+            me_dispatch_pointer(POINTER_UP, i + 1);
+            g_touch_active[i] = 0;
+        }
     }
 }
 
@@ -343,7 +367,10 @@ void me_input_init(so_module *module) {
     g_prev_lx = g_prev_ly = g_prev_rx = g_prev_ry = 0.0f;
     g_cursor_visible = 1;
     g_cursor_down = 0;
-    g_touch_down = 0;
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) {
+        g_touch_active[i] = 0;
+        g_touch_x[i] = g_touch_y[i] = 0.0f;
+    }
     g_cursor_dx = g_cursor_dy = 0;
     g_cursor_x = 320.0f;
     g_cursor_y = 240.0f;
@@ -413,9 +440,13 @@ void me_input_reset(void) {
         me_dispatch_motion(0.0f, 0.0f, 0.0f, 0.0f);
     }
     me_cursor_hide();
-    if (g_touch_down) {
-        me_dispatch_pointer(POINTER_UP, g_touch_pointer_id);
-        g_touch_down = 0;
+    for (int i = 0; i < MAX_TOUCH_POINTS; i++) {
+        if (g_touch_active[i]) {
+            g_cursor_x = g_touch_x[i];
+            g_cursor_y = g_touch_y[i];
+            me_dispatch_pointer(POINTER_UP, i + 1);
+            g_touch_active[i] = 0;
+        }
     }
     g_active_pad = NULL;
     g_previous_raw_buttons = 0;
