@@ -59,7 +59,7 @@ To remove it, delete `sd:/switch/masseffect_nx/` and the corresponding title dir
 | X, Y | Game actions |
 | D-pad | Menu navigation / virtual pointer support |
 
-Exact action coverage and menu behavior still require broader hardware testing. Native touchscreen forwarding is currently known not to work.
+Exact action coverage and menu behavior still require broader hardware testing.
 
 ## Building
 
