@@ -22,7 +22,8 @@
 #include "so_util.h"
 #include "util.h"
 
-const char *me_selected_strings_locale(void);
+const char *me_game_language(void);
+const char *me_game_locale(void);
 
 typedef struct MeAssetFile {
     int fd;
@@ -77,38 +78,6 @@ static void me_asset_file_finalize(JObj *self) {
         close(file->fd);
     free(file);
     self->p = NULL;
-}
-
-/* Resolve either the engine's published/ form or AssetManager's
- * relative strings/ form to the selected external string table. */
-static int me_localized_string_path(const char *path, char *out, size_t cap) {
-    if (!path || !out || !cap)
-        return 0;
-
-    const char *locale_path = NULL;
-    const char *published_marker = strstr(path, "published/strings/");
-    if (published_marker)
-        locale_path = published_marker + sizeof("published/strings/") - 1;
-    else if (!strncmp(path, "strings/", sizeof("strings/") - 1))
-        locale_path = path + sizeof("strings/") - 1;
-    else if (!strncmp(path, "assets/strings/", sizeof("assets/strings/") - 1))
-        locale_path = path + sizeof("assets/strings/") - 1;
-
-    if (!locale_path)
-        return 0;
-
-    const char *file_name = strchr(locale_path, '/');
-    if (!file_name || strcmp(file_name, "/masseffect.bin"))
-        return 0;
-
-    const char *selected_locale = me_selected_strings_locale();
-    if (!selected_locale)
-        selected_locale = "ENG_US";
-
-    int n = snprintf(out, cap,
-                     "%s/assets/published/strings/%s/masseffect.bin",
-                     dcr_game_root(), selected_locale);
-    return n > 0 && (size_t)n < cap;
 }
 
 static int me_asset_path(const char *name, char *out, size_t cap) {
@@ -614,9 +583,10 @@ static jvalue me_platform_string(JObj *self, const jvalue *args,
             value = "4.4.4";
         else if (!strcmp(method->name, "GetProcessorArchitecture"))
             value = "armeabi-v7a";
-        else if (!strcmp(method->name, "GetLanguage") ||
-                 !strcmp(method->name, "GetLocale"))
-            value = "en";
+        else if (!strcmp(method->name, "GetLanguage"))
+            value = me_game_language();
+        else if (!strcmp(method->name, "GetLocale"))
+            value = me_game_locale();
         else if (!strcmp(method->name, "GetTotalRAM"))
             value = "-1";
         else if (!strcmp(method->name, "GetHardwareFloatingPointSupport"))
@@ -773,8 +743,7 @@ static jvalue me_app_data_get(JObj *self, const jvalue *args,
  */
 int dcr_path_traced(const char *path) {
     return path && (strstr(path, ".apk") ||
-                    strstr(path, "/system/fonts") ||
-                    strstr(path, "/published/strings/"));
+                    strstr(path, "/system/fonts"));
 }
 
 /* Last step of android32's Android-path translation. Keep appbundle:/ and the
@@ -828,17 +797,6 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
             return out;
         }
         return real;
-    }
-
-    /* The game may request the same table through its POSIX path layer
-     * or its AssetManager shim. Use one resolver for both paths. */
-    if (me_localized_string_path(real, out, cap)) {
-        static int logged_locale_redirect;
-        if (!logged_locale_redirect) {
-            debugPrintf("[me/locale] redirected game string-table path -> %s\n", out);
-            logged_locale_redirect = 1;
-        }
-        return out;
     }
 
     const char *scheme = strstr(real, "appbundle:/");
