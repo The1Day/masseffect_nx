@@ -21,8 +21,7 @@
 #define ME_PUBLISHED_PATH_MAX 494u
 #define ME_APK_ASSETS_PREFIX "assets/"
 #define ME_PUBLISHED_PREFIX "Android/data/com.ea.games.meinfiltrator_gamepad/published/"
-#define ME_PUBLISHED_MIN_FILES 1000u
-#define ME_PUBLISHED_MIN_BYTES 254000000ull
+#define ME_PUBLISHED_EXPECTED_TOTAL_BYTES 553649300ull
 #define ME_PUBLISHED_SAFETY_BYTES (64ull * 1024ull * 1024ull)
 
 static int me_remove_tree(const char *path) {
@@ -420,7 +419,7 @@ static int me_validate_published_tree(void) {
         actual_files != ME_PUBLISHED_EXPECTED_COUNT)
         return 0;
 
-    if (expected_bytes != ME_PUBLISHED_MIN_BYTES ||
+    if (expected_bytes != ME_PUBLISHED_EXPECTED_TOTAL_BYTES ||
         !me_check_published_sentinels())
         return 0;
 
