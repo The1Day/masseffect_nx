@@ -121,14 +121,14 @@ static void me_select_strings_locale(void) {
   u64 language_code = 0;
   Result rc = setInitialize();
   if (R_FAILED(rc)) {
-    debugPrintf("[me/locale] settings service unavailable; using ENG_US\\n");
+    debugPrintf("[me/locale] settings service unavailable; using ENG_US\n");
     return;
   }
 
   rc = setGetSystemLanguage(&language_code);
   setExit();
   if (R_FAILED(rc)) {
-    debugPrintf("[me/locale] could not read Switch language; using ENG_US\\n");
+    debugPrintf("[me/locale] could not read Switch language; using ENG_US\n");
     return;
   }
 
@@ -144,13 +144,13 @@ static void me_select_strings_locale(void) {
   struct stat st;
   if (n <= 0 || (size_t)n >= sizeof(path) ||
       stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
-    debugPrintf("[me/locale] strings/%s/masseffect.bin unavailable; falling back to ENG_US\\n",
+    debugPrintf("[me/locale] strings/%s/masseffect.bin unavailable; falling back to ENG_US\n",
                 candidate);
     candidate = "ENG_US";
   }
 
   snprintf(g_me_strings_locale, sizeof(g_me_strings_locale), "%s", candidate);
-  debugPrintf("[me/locale] Switch language=%s; string table=published/strings/%s/masseffect.bin\\n",
+  debugPrintf("[me/locale] Switch language=%s; string table=published/strings/%s/masseffect.bin\n",
               g_me_switch_language, g_me_strings_locale);
 }
 
