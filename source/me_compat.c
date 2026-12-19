@@ -95,11 +95,10 @@ static char g_me_tz_daylight[16] = "UTC";
 long b_timezone = 0; /* seconds west of UTC */
 char *b_tzname[2] = {g_me_tz_standard, g_me_tz_daylight};
 
-/* The Gamepad build normally asks EA's string system for ENG_US even
- * though the cache also contains other locale folders. Select the best
- * available translation from Switch system settings and let port_path_fixup()
- * redirect the ENG_US string-table open to this folder. No game data is copied
- * or modified on disk.
+/* The Gamepad build asks EA's string system for ENG_US regardless of the
+ * Switch language. Select the best available translation here; port_path_fixup()
+ * maps the one known string-table path to this directory. No game data is
+ * copied or modified on disk.
  */
 typedef struct MeLocaleChoice {
   const char *switch_code;
@@ -214,6 +213,10 @@ const char *me_game_language(void) {
 
 const char *me_game_locale(void) {
   return g_me_game_locale;
+}
+
+const char *me_game_strings_directory(void) {
+  return g_me_strings_directory;
 }
 
 void me_compat_init(void) {
