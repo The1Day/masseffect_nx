@@ -22,6 +22,8 @@
 #include "so_util.h"
 #include "util.h"
 
+const char *me_selected_strings_locale(void);
+
 typedef struct MeAssetFile {
     int fd;
 } MeAssetFile;
@@ -735,7 +737,8 @@ static jvalue me_app_data_get(JObj *self, const jvalue *args,
  */
 int dcr_path_traced(const char *path) {
     return path && (strstr(path, ".apk") ||
-                    strstr(path, "/system/fonts"));
+                    strstr(path, "/system/fonts") ||
+                    strstr(path, "/published/strings/"));
 }
 
 /* Last step of android32's Android-path translation. Keep appbundle:/ and the
@@ -789,6 +792,33 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
             return out;
         }
         return real;
+    }
+
+    /* Mass Effect's Android Gamepad build requests the ENG_US string-table
+     * path even when other translations are present. Redirect only the
+     * per-locale masseffect.bin file to the selected Switch language. */
+    const char *strings_marker = strstr(real, "/published/strings/");
+    if (strings_marker && !strncmp(real, root, root_len)) {
+        const char *locale_name = strings_marker + sizeof("/published/strings/") - 1;
+        const char *file_name = strchr(locale_name, '/');
+        if (file_name && !strcmp(file_name, "/masseffect.bin")) {
+            const char *selected_locale = me_selected_strings_locale();
+            if (selected_locale && strcmp(selected_locale, "ENG_US")) {
+                int n = snprintf(out, cap,
+                                 "%s/assets/published/strings/%s/masseffect.bin",
+                                 root, selected_locale);
+                if (n > 0 && (size_t)n < cap) {
+                    static int logged_locale_redirect;
+                    if (!logged_locale_redirect) {
+                        debugPrintf("[me/locale] redirect %.*s -> strings/%s/masseffect.bin\\n",
+                                    (int)(file_name - locale_name), locale_name,
+                                    selected_locale);
+                        logged_locale_redirect = 1;
+                    }
+                    return out;
+                }
+            }
+        }
     }
 
     const char *scheme = strstr(real, "appbundle:/");
