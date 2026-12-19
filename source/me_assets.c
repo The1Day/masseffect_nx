@@ -18,6 +18,8 @@
 #include "me_published_manifest.h"
 
 #define ME_ASSETS_ZIP "assets.zip"
+#define ME_PUBLISHED_CACHE ".published.validation"
+#define ME_PUBLISHED_CACHE_HEADER "MEPUB2\n"
 #define ME_PUBLISHED_PATH_MAX 494u
 #define ME_APK_ASSETS_PREFIX "assets/"
 #define ME_PUBLISHED_PREFIX "Android/data/com.ea.games.meinfiltrator_gamepad/published/"
@@ -426,6 +428,135 @@ static int me_validate_published_tree(void) {
     return 1;
 }
 
+/* CRC-checking roughly 554 MB on every launch is unnecessarily expensive.
+ * After a complete content validation, cache each file's size, mtime and
+ * ctime. Subsequent launches compare this small metadata record and only
+ * re-read file contents when metadata changes or the cache is absent.
+ *
+ * This is a fast-change detector, not protection against an external tool
+ * deliberately changing bytes while restoring all timestamps. A full
+ * per-file CRC pass is still performed on first install and whenever metadata
+ * indicates a change.
+ */
+static int me_write_published_cache(void) {
+    char cache_path[512];
+    rt_root_path(cache_path, sizeof(cache_path), ME_PUBLISHED_CACHE);
+
+    size_t capacity = ME_PUBLISHED_EXPECTED_COUNT * 576u + 64u;
+    char *cache = malloc(capacity);
+    if (!cache)
+        return 0;
+
+    size_t used = (size_t)snprintf(cache, capacity, "%s", ME_PUBLISHED_CACHE_HEADER);
+    if (used >= capacity) {
+        free(cache);
+        return 0;
+    }
+
+    for (size_t i = 0; i < ME_PUBLISHED_EXPECTED_COUNT; i++) {
+        const MePublishedExpectedFile *expected = &k_me_published_expected[i];
+        char relative_path[512], file_path[640];
+        int n = snprintf(relative_path, sizeof(relative_path),
+                         "assets/published/%s", expected->path);
+        if (n < 0 || (size_t)n >= sizeof(relative_path)) {
+            free(cache);
+            return 0;
+        }
+
+        rt_root_path(file_path, sizeof(file_path), relative_path);
+        struct stat st;
+        if (stat(file_path, &st) != 0 || !S_ISREG(st.st_mode) ||
+            st.st_size < 0 || (uint64_t)st.st_size != expected->size) {
+            free(cache);
+            return 0;
+        }
+
+        size_t remaining = capacity - used;
+        int line_len = snprintf(cache + used, remaining,
+                                "%llu %lld %lld %s\\n",
+                                (unsigned long long)expected->size,
+                                (long long)st.st_mtime, (long long)st.st_ctime,
+                                expected->path);
+        if (line_len < 0 || (size_t)line_len >= remaining) {
+            free(cache);
+            return 0;
+        }
+        used += (size_t)line_len;
+    }
+
+    int ok = rt_write_atomic(cache_path, cache, used);
+    free(cache);
+    return ok;
+}
+
+static int me_validate_published_tree_fast(void) {
+    char cache_path[512], published_path[512];
+    rt_root_path(cache_path, sizeof(cache_path), ME_PUBLISHED_CACHE);
+    rt_root_path(published_path, sizeof(published_path), "assets/published");
+
+    FILE *f = fopen(cache_path, "rb");
+    if (!f)
+        return 0;
+
+    char line[640];
+    int ok = fgets(line, sizeof(line), f) != NULL &&
+             !strcmp(line, ME_PUBLISHED_CACHE_HEADER);
+
+    for (size_t i = 0; ok && i < ME_PUBLISHED_EXPECTED_COUNT; i++) {
+        const MePublishedExpectedFile *expected = &k_me_published_expected[i];
+        unsigned long long cached_size = 0;
+        long long cached_mtime = 0, cached_ctime = 0;
+        char cached_path[ME_PUBLISHED_PATH_MAX + 1];
+
+        if (!fgets(line, sizeof(line), f) ||
+            sscanf(line, "%llu %lld %lld %494[^\\n]",
+                   &cached_size, &cached_mtime, &cached_ctime, cached_path) != 4 ||
+            cached_size != (unsigned long long)expected->size ||
+            strcmp(cached_path, expected->path)) {
+            ok = 0;
+            break;
+        }
+
+        char relative_path[512], file_path[640];
+        int n = snprintf(relative_path, sizeof(relative_path),
+                         "assets/published/%s", expected->path);
+        if (n < 0 || (size_t)n >= sizeof(relative_path)) {
+            ok = 0;
+            break;
+        }
+
+        rt_root_path(file_path, sizeof(file_path), relative_path);
+        struct stat st;
+        if (stat(file_path, &st) != 0 || !S_ISREG(st.st_mode) ||
+            st.st_size < 0 || (uint64_t)st.st_size != expected->size ||
+            (long long)st.st_mtime != cached_mtime ||
+            (long long)st.st_ctime != cached_ctime) {
+            ok = 0;
+            break;
+        }
+    }
+
+    if (ok && fgetc(f) != EOF)
+        ok = 0;
+    fclose(f);
+
+    if (!ok)
+        return 0;
+
+    uint64_t actual_files = 0;
+    return me_count_published_files(published_path, &actual_files) &&
+           actual_files == ME_PUBLISHED_EXPECTED_COUNT;
+}
+
+static void me_remove_published_archive(const char *zip_path) {
+    if (unlink(zip_path) == 0) {
+        debugPrintf("[me] removed no-longer-needed %s\\n", ME_ASSETS_ZIP);
+    } else if (errno != ENOENT) {
+        debugPrintf("[me] WARNING: could not remove %s (errno=%d)\\n",
+                    ME_ASSETS_ZIP, errno);
+    }
+}
+
 /* Check the ZIP's complete published/ file set against the compiled manifest
  * before deleting or extracting anything. ZIP order, compression and other
  * container metadata are intentionally irrelevant. */
@@ -486,10 +617,22 @@ void me_extract_published(RtSetupCtx *ctx) {
     rt_root_path(zip_path, sizeof(zip_path), ME_ASSETS_ZIP);
     rt_root_path(published_path, sizeof(published_path), "assets/published");
 
-    /* A previously installed tree is trusted only while every expected file
-     * still matches the independent, compiled reference manifest. */
+    /* Fast path: all expected files retain the metadata captured after a
+     * successful full CRC validation. Also clean up an archive left behind
+     * by an earlier run that already had a valid published/ tree. */
+    if (me_validate_published_tree_fast()) {
+        debugPrintf("[me] published/ tree metadata unchanged; full CRC scan skipped\\n");
+        me_remove_published_archive(zip_path);
+        return;
+    }
+
+    /* A missing/changed cache requires a full content check. If the bytes are
+     * still canonical (for example, only timestamps changed), refresh it. */
     if (me_validate_published_tree()) {
-        debugPrintf("[me] published/ tree matches canonical manifest; assets.zip not needed\n");
+        debugPrintf("[me] published/ tree content matches canonical manifest; refreshing cache\\n");
+        if (!me_write_published_cache())
+            debugPrintf("[me] WARNING: could not update published validation cache\\n");
+        me_remove_published_archive(zip_path);
         return;
     }
 
@@ -576,11 +719,10 @@ void me_extract_published(RtSetupCtx *ctx) {
         fatal_error("The extracted Mass Effect published/ data failed canonical "
                     "per-file validation. %s was kept for repair.", ME_ASSETS_ZIP);
 
-    if (unlink(zip_path) != 0) {
-        debugPrintf("[me] WARNING: validated published data, but could not delete %s\n",
-                    ME_ASSETS_ZIP);
-    } else {
-        debugPrintf("[me] validated %u canonical published files and removed %s\n",
-                    (unsigned)done, ME_ASSETS_ZIP);
-    }
+    if (!me_write_published_cache())
+        debugPrintf("[me] WARNING: could not write published validation cache; "
+                    "the next launch will perform a full CRC scan\\n");
+
+    debugPrintf("[me] validated %u canonical published files\\n", (unsigned)done);
+    me_remove_published_archive(zip_path);
 }
