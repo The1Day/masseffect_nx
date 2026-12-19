@@ -64,19 +64,19 @@ jobs:
 
       - name: Verify release outputs
         run: |
-          test -s masseffect_nx.nsp
-          test -s masseffect_nx.build
-          test -s launcher/masseffect_nx.nro
-          file launcher/masseffect_nx.nro
-          ls -lh masseffect_nx.nsp masseffect_nx.build launcher/masseffect_nx.nro
+          test -s meinfiltrator_nx.nsp
+          test -s meinfiltrator_nx.build
+          test -s launcher/meinfiltrator_nx.nro
+          file launcher/meinfiltrator_nx.nro
+          ls -lh meinfiltrator_nx.nsp meinfiltrator_nx.build launcher/meinfiltrator_nx.nro
 
       - name: Upload build outputs
         uses: actions/upload-artifact@v4
         with:
-          name: masseffect_nx-build
+          name: meinfiltrator_nx-build
           if-no-files-found: error
           path: |
-            masseffect_nx.nsp
-            masseffect_nx.build
-            build/masseffect_nx.map
-            launcher/masseffect_nx.nro
+            meinfiltrator_nx.nsp
+            meinfiltrator_nx.build
+            build/meinfiltrator_nx.map
+            launcher/meinfiltrator_nx.nro
