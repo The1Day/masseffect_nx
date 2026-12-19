@@ -115,9 +115,6 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     if (!name || !*name || !out || cap == 0)
         return 0;
 
-    if (me_localized_string_path(name, out, cap))
-        return 1;
-
     const char *p = name;
     if (!strncmp(p, "appbundle:", 10)) {
         p += 10;
@@ -127,6 +124,9 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     const char *bang = strstr(p, "!/");
     if (bang)
         p = bang + 2;
+
+    if (me_localized_string_path(p, out, cap))
+        return 1;
 
     /* Some EASP/AssetManager callers pass the Horizon absolute path back to
      * Java (for example sdmc:/switch/masseffect_nx/assets/EASP/...). Strip the
@@ -835,7 +835,7 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
     if (me_localized_string_path(real, out, cap)) {
         static int logged_locale_redirect;
         if (!logged_locale_redirect) {
-            debugPrintf("[me/locale] redirected game string-table path -> %s\\n", out);
+            debugPrintf("[me/locale] redirected game string-table path -> %s\n", out);
             logged_locale_redirect = 1;
         }
         return out;
