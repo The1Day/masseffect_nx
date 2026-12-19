@@ -19,7 +19,6 @@
 
 #define ME_ASSETS_ZIP "assets.zip"
 #define ME_PUBLISHED_CACHE ".published.validation"
-#define ME_PUBLISHED_CACHE_HEADER "MEPUB2\n"
 #define ME_PUBLISHED_PATH_MAX 494u
 #define ME_APK_ASSETS_PREFIX "assets/"
 #define ME_PUBLISHED_PREFIX "Android/data/com.ea.games.meinfiltrator_gamepad/published/"
@@ -438,6 +437,23 @@ static int me_validate_published_tree(void) {
  * per-file CRC pass is still performed on first install and whenever metadata
  * indicates a change.
  */
+static uint32_t me_published_manifest_fingerprint(void) {
+    uint32_t crc = (uint32_t)mz_crc32(0, NULL, 0);
+    for (size_t i = 0; i < ME_PUBLISHED_EXPECTED_COUNT; i++) {
+        const MePublishedExpectedFile *expected = &k_me_published_expected[i];
+        crc = (uint32_t)mz_crc32(crc,
+                                 (const unsigned char *)expected->path,
+                                 strlen(expected->path) + 1);
+        crc = (uint32_t)mz_crc32(crc,
+                                 (const unsigned char *)&expected->size,
+                                 sizeof(expected->size));
+        crc = (uint32_t)mz_crc32(crc,
+                                 (const unsigned char *)&expected->crc32,
+                                 sizeof(expected->crc32));
+    }
+    return crc;
+}
+
 static int me_write_published_cache(void) {
     char cache_path[512];
     rt_root_path(cache_path, sizeof(cache_path), ME_PUBLISHED_CACHE);
@@ -447,7 +463,7 @@ static int me_write_published_cache(void) {
     if (!cache)
         return 0;
 
-    size_t used = (size_t)snprintf(cache, capacity, "%s", ME_PUBLISHED_CACHE_HEADER);
+    size_t used = (size_t)snprintf(cache, capacity, "MEPUB2 %08lx\n",\n                                  (unsigned long)me_published_manifest_fingerprint());
     if (used >= capacity) {
         free(cache);
         return 0;
@@ -490,17 +506,18 @@ static int me_write_published_cache(void) {
 }
 
 static int me_validate_published_tree_fast(void) {
-    char cache_path[512], published_path[512];
+    char cache_path[512];
     rt_root_path(cache_path, sizeof(cache_path), ME_PUBLISHED_CACHE);
-    rt_root_path(published_path, sizeof(published_path), "assets/published");
 
     FILE *f = fopen(cache_path, "rb");
     if (!f)
         return 0;
 
-    char line[640];
+    char line[640], expected_header[32];
+    snprintf(expected_header, sizeof(expected_header), "MEPUB2 %08lx\n",
+             (unsigned long)me_published_manifest_fingerprint());
     int ok = fgets(line, sizeof(line), f) != NULL &&
-             !strcmp(line, ME_PUBLISHED_CACHE_HEADER);
+             !strcmp(line, expected_header);
 
     for (size_t i = 0; ok && i < ME_PUBLISHED_EXPECTED_COUNT; i++) {
         const MePublishedExpectedFile *expected = &k_me_published_expected[i];
@@ -543,9 +560,10 @@ static int me_validate_published_tree_fast(void) {
     if (!ok)
         return 0;
 
-    uint64_t actual_files = 0;
-    return me_count_published_files(published_path, &actual_files) &&
-           actual_files == ME_PUBLISHED_EXPECTED_COUNT;
+    /* All canonical files were found with unchanged metadata. The
+     * recursive count is omitted here to keep the normal launch path to one
+     * stat per expected file; a full validation still checks the tree count. */
+    return 1;
 }
 
 static void me_remove_published_archive(const char *zip_path) {
