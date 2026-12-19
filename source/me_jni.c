@@ -102,8 +102,8 @@ static int me_localized_string_path(const char *path, char *out, size_t cap) {
         return 0;
 
     const char *selected_locale = me_selected_strings_locale();
-    if (!selected_locale || !strcmp(selected_locale, "ENG_US"))
-        return 0;
+    if (!selected_locale)
+        selected_locale = "ENG_US";
 
     int n = snprintf(out, cap,
                      "%s/assets/published/strings/%s/masseffect.bin",
