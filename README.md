@@ -46,13 +46,13 @@ Keep the APK and external game data outside this repository. Do not upload them 
 3. In sphaira: **Homebrew › Mass Effect: Infiltrator › Install Forwarder**.
 4. Start the new icon on the HOME menu. On first start, the port checks every file in `assets.zip` against its built-in per-file reference manifest, extracts the data, verifies the extracted files, and only then deletes `assets.zip`. This takes a few minutes.
 
-**Updating from the previous folder name:** Put the new `meinfiltrator_nx.nro` in `sd:/switch/meinfiltrator_nx/` and install a new sphaira forwarder for it. On first launch, the runtime automatically moves files and folders from `sd:/switch/masseffect_nx/` into the new directory without overwriting files already present there. The previous NRO is left in the old folder. After confirming the new forwarder works, you can remove that leftover NRO and the old folder if it is empty.
-
 On subsequent starts, the port checks the installed `published/` file sizes and filesystem timestamps against a cache created only after a successful full CRC validation. If one file's metadata changes, it CRC-checks that file; if the cache is missing or invalid, it performs a full per-file CRC check. This avoids reading the entire ~554 MB data set on every launch. Changes made while deliberately preserving both file size and filesystem timestamps cannot be detected by this fast path. If files are missing or damaged, copy the matching original `assets.zip` back into `sd:/switch/meinfiltrator_nx/` and start the icon again; the data will be re-extracted and checked before the archive is removed. ZIP compression, entry order and timestamps inside the archive do not matter, but the contents of every published file must match the expected Android Gamepad build.
 
 To update, replace the NRO in the folder and start the icon: the port updates itself.
 
 To remove it, delete `sd:/switch/meinfiltrator_nx/` and the corresponding title directory under `sd:/atmosphere/contents/`. Identify the title ID from the installed forwarder or its generated `title_id.txt` file, if present.
+
+**Updating from the previous port name `masseffect_nx`:** Put the new `meinfiltrator_nx.nro` in `sd:/switch/meinfiltrator_nx/` and install a new sphaira forwarder for it. On first launch, the runtime automatically moves files and folders from `sd:/switch/masseffect_nx/` into the new directory without overwriting files already present there. The previous NRO is left in the old folder. After confirming the new forwarder works, you can remove that leftover NRO and the old folder if it is empty.
 
 ## Controls
 
