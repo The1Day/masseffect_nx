@@ -42,7 +42,9 @@ Keep the APK and external game data outside this repository. Do not upload them 
 1. Copy `masseffect_nx.nro` to `sd:/switch/masseffect_nx/`.
 2. Copy your APK (any file name ending in `.apk`) and `assets.zip` into the same folder.
 3. In sphaira: **Homebrew › Mass Effect: Infiltrator › Install Forwarder**.
-4. Start the new icon on the HOME menu. The first start prepares the game's data inside the APK and unpacks its engine; it takes a few minutes, once.
+4. Start the new icon on the HOME menu. On first start, the port checks every file in `assets.zip` against its built-in per-file reference manifest, extracts the data, verifies the extracted files, and only then deletes `assets.zip`. This takes a few minutes.
+
+The port verifies the installed `published/` data against the same reference on subsequent starts. If files are missing or damaged, copy the matching original `assets.zip` back into `sd:/switch/masseffect_nx/` and start the icon again; the data will be re-extracted and checked before the archive is removed. ZIP compression, entry order and timestamps do not matter, but the contents of every published file must match the expected Android Gamepad build.
 
 To update, replace the NRO in the folder and start the icon: the port updates itself.
 
