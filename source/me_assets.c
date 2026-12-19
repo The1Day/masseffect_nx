@@ -463,7 +463,8 @@ static int me_write_published_cache(void) {
     if (!cache)
         return 0;
 
-    size_t used = (size_t)snprintf(cache, capacity, "MEPUB2 %08lx\n",\n                                  (unsigned long)me_published_manifest_fingerprint());
+    size_t used = (size_t)snprintf(cache, capacity, "MEPUB2 %08lx\n",
+                                  (unsigned long)me_published_manifest_fingerprint());
     if (used >= capacity) {
         free(cache);
         return 0;
