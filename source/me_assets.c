@@ -130,7 +130,7 @@ void me_install_system_fonts(RtSetupCtx *ctx) {
             font->progress_start, font->progress_end);
         if (result <= 0)
             fatal_error("Could not copy %s from the launcher NRO (result=%d). "
-                        "Rebuild and reinstall launcher/masseffect_nx.nro.",
+                        "Rebuild and reinstall launcher/meinfiltrator_nx.nro.",
                         font->romfs_name, result);
 
         /* The runtime stamp is keyed by NRO build and file size. Verify the
@@ -669,7 +669,7 @@ void me_extract_published(RtSetupCtx *ctx) {
     struct stat archive_stat;
     if (stat(zip_path, &archive_stat) != 0 || !S_ISREG(archive_stat.st_mode))
         fatal_error("Mass Effect published data is missing or damaged. Copy the original "
-                    "%s back to the masseffect_nx game folder to repair it.", ME_ASSETS_ZIP);
+                    "%s back to the meinfiltrator_nx game folder to repair it.", ME_ASSETS_ZIP);
 
     mz_zip_archive zip;
     memset(&zip, 0, sizeof(zip));

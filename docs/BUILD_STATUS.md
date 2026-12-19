@@ -13,7 +13,7 @@ Updated: 2026-12-19
 
 ## Build
 
-GitHub Actions validates donor import coverage, builds the 32-bit payload, then builds the 64-bit NRO launcher through the shared android32 launcher script and the `devkitpro/devkita64` Docker image. The workflow verifies that the payload files and `launcher/masseffect_nx.nro` exist before uploading them together as the `masseffect_nx-build` artifact.
+GitHub Actions validates donor import coverage, builds the 32-bit payload, then builds the 64-bit NRO launcher through the shared android32 launcher script and the `devkitpro/devkita64` Docker image. The workflow verifies that the payload files and `launcher/meinfiltrator_nx.nro` exist before uploading them together as the `meinfiltrator_nx-build` artifact.
 
 The 0.1.2 change set completed the GitHub Actions build successfully. A successful build confirms compilation and packaging only; it does not imply that all game features work on hardware.
 

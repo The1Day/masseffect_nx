@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2.1 — 2026-12-19
+
+### Changed
+- Renamed the Switch port identity, payload, NRO, build artifact and SD-card directory from `masseffect_nx` to `meinfiltrator_nx`.
+- Updated repository links and build/install documentation to use `https://github.com/The1Day/meinfiltrator_nx`.
+- Added automatic migration of user files from `/switch/masseffect_nx/` to `/switch/meinfiltrator_nx/` on first launch after updating. The previous NRO is left in place; install a new sphaira forwarder for `meinfiltrator_nx.nro`.
+
+### Compatibility
+- The game title, Android package ID and program ID remain unchanged.
+
 ## 0.1.2 — 2026-12-19
 
 ### Added
