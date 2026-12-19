@@ -519,6 +519,7 @@ static int me_validate_published_tree_fast(void) {
              (unsigned long)me_published_manifest_fingerprint());
     int ok = fgets(line, sizeof(line), f) != NULL &&
              !strcmp(line, expected_header);
+    int cache_dirty = 0;
 
     for (size_t i = 0; ok && i < ME_PUBLISHED_EXPECTED_COUNT; i++) {
         const MePublishedExpectedFile *expected = &k_me_published_expected[i];
@@ -559,6 +560,7 @@ static int me_validate_published_tree_fast(void) {
                 ok = 0;
                 break;
             }
+            cache_dirty = 1;
         }
     }
 
@@ -571,6 +573,8 @@ static int me_validate_published_tree_fast(void) {
 
     /* A metadata-only change was confirmed to contain the canonical bytes.
      * Refresh the cache; if writing fails, the same file is rechecked next run. */
+    if (cache_dirty && !me_write_published_cache())
+        debugPrintf("[me] WARNING: could not refresh published validation cache\\n");
     return 1;
 }
 
