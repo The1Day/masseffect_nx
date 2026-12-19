@@ -482,7 +482,7 @@ static int me_write_published_cache(void) {
 
         rt_root_path(file_path, sizeof(file_path), relative_path);
         struct stat st;
-        if (stat(file_path, &st) != 0 || !S_ISREG(st.st_mode) ||
+        if (lstat(file_path, &st) != 0 || !S_ISREG(st.st_mode) ||
             st.st_size < 0 || (uint64_t)st.st_size != expected->size) {
             free(cache);
             return 0;
@@ -545,12 +545,20 @@ static int me_validate_published_tree_fast(void) {
 
         rt_root_path(file_path, sizeof(file_path), relative_path);
         struct stat st;
-        if (stat(file_path, &st) != 0 || !S_ISREG(st.st_mode) ||
-            st.st_size < 0 || (uint64_t)st.st_size != expected->size ||
-            (long long)st.st_mtime != cached_mtime ||
-            (long long)st.st_ctime != cached_ctime) {
+        if (lstat(file_path, &st) != 0 || !S_ISREG(st.st_mode) ||
+            st.st_size < 0 || (uint64_t)st.st_size != expected->size) {
             ok = 0;
             break;
+        }
+
+        if ((long long)st.st_mtime != cached_mtime ||
+            (long long)st.st_ctime != cached_ctime) {
+            /* Only this file changed at the filesystem metadata level.
+             * Verify its actual contents instead of re-reading all 554 MB. */
+            if (rt_crc_of_file(file_path) != (unsigned long)expected->crc32) {
+                ok = 0;
+                break;
+            }
         }
     }
 
@@ -561,9 +569,8 @@ static int me_validate_published_tree_fast(void) {
     if (!ok)
         return 0;
 
-    /* All canonical files were found with unchanged metadata. The
-     * recursive count is omitted here to keep the normal launch path to one
-     * stat per expected file; a full validation still checks the tree count. */
+    /* A metadata-only change was confirmed to contain the canonical bytes.
+     * Refresh the cache; if writing fails, the same file is rechecked next run. */
     return 1;
 }
 
