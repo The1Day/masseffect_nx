@@ -22,6 +22,10 @@
 #include "so_util.h"
 #include "util.h"
 
+const char *me_game_language(void);
+const char *me_game_locale(void);
+const char *me_game_strings_directory(void);
+
 typedef struct MeAssetFile {
     int fd;
 } MeAssetFile;
@@ -161,7 +165,8 @@ static int me_asset_trace_worthy(const char *name) {
     return name && (strstr(name, "resource_Android.cfg") ||
                     strstr(name, "EASP.package") ||
                     strstr(name, "EASP1.package") ||
-                    strstr(name, "TextStyles_android.css"));
+                    strstr(name, "TextStyles_android.css") ||
+                    strstr(name, "masseffect.bin"));
 }
 
 static MeAssetFile *me_asset_open(const char *name) {
@@ -576,9 +581,10 @@ static jvalue me_platform_string(JObj *self, const jvalue *args,
             value = "4.4.4";
         else if (!strcmp(method->name, "GetProcessorArchitecture"))
             value = "armeabi-v7a";
-        else if (!strcmp(method->name, "GetLanguage") ||
-                 !strcmp(method->name, "GetLocale"))
-            value = "en";
+        else if (!strcmp(method->name, "GetLanguage"))
+            value = me_game_language();
+        else if (!strcmp(method->name, "GetLocale"))
+            value = me_game_locale();
         else if (!strcmp(method->name, "GetTotalRAM"))
             value = "-1";
         else if (!strcmp(method->name, "GetHardwareFloatingPointSupport"))
@@ -735,7 +741,8 @@ static jvalue me_app_data_get(JObj *self, const jvalue *args,
  */
 int dcr_path_traced(const char *path) {
     return path && (strstr(path, ".apk") ||
-                    strstr(path, "/system/fonts"));
+                    strstr(path, "/system/fonts") ||
+                    strstr(path, "/published/strings/"));
 }
 
 /* Last step of android32's Android-path translation. Keep appbundle:/ and the
@@ -805,7 +812,10 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
     const char *published = NULL;
     if (!strncmp(real, root, root_len)) {
         const char *tail = real + root_len;
-        if (!strncmp(tail, "/published", 10) &&
+        if (!strncmp(tail, "/assets/published", 17) &&
+            (tail[17] == '/' || tail[17] == '\0'))
+            published = tail + 17;
+        else if (!strncmp(tail, "/published", 10) &&
             (tail[10] == '/' || tail[10] == '\0'))
             published = tail + 10;
         else if (!strncmp(tail, "/data/files/published", 21) &&
@@ -837,6 +847,37 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
          * translated an Android external-storage name. Copy before writing. */
         char suffix[512];
         snprintf(suffix, sizeof(suffix), "%s", published);
+
+        /* This Gamepad build always requests ENG_US/masseffect.bin. Its
+         * string system does not select a table from the system locale, so
+         * redirect only that exact known table to the locale selected by the
+         * Switch adapter. Other published paths remain untouched. */
+        const char *strings_directory = me_game_strings_directory();
+        static const char english_table[] = "/strings/ENG_US/masseffect.bin";
+        size_t english_table_len = sizeof(english_table) - 1;
+        size_t suffix_len = strlen(suffix);
+        if (strings_directory && strcmp(strings_directory, "ENG_US") != 0 &&
+            suffix_len >= english_table_len &&
+            strcmp(suffix + suffix_len - english_table_len, english_table) == 0) {
+            char localized_suffix[512];
+            size_t prefix_len = suffix_len - english_table_len;
+            int localized_len = snprintf(localized_suffix,
+                                         sizeof(localized_suffix),
+                                         "%.*s/strings/%s/masseffect.bin",
+                                         (int)prefix_len, suffix,
+                                         strings_directory);
+            if (localized_len > 0 &&
+                (size_t)localized_len < sizeof(localized_suffix)) {
+                int n = snprintf(out, cap, "%s/assets/published%s",
+                                 root, localized_suffix);
+                if (n > 0 && (size_t)n < cap) {
+                    debugPrintf("[me/locale] string table ENG_US -> %s\n",
+                                strings_directory);
+                    return out;
+                }
+            }
+        }
+
         int n = snprintf(out, cap, "%s/assets/published%s", root, suffix);
         return n > 0 && (size_t)n < cap ? out : real;
     }
