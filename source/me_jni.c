@@ -810,7 +810,7 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
                 if (n > 0 && (size_t)n < cap) {
                     static int logged_locale_redirect;
                     if (!logged_locale_redirect) {
-                        debugPrintf("[me/locale] redirect %.*s -> strings/%s/masseffect.bin\\n",
+                        debugPrintf("[me/locale] redirect %.*s -> strings/%s/masseffect.bin\n",
                                     (int)(file_name - locale_name), locale_name,
                                     selected_locale);
                         logged_locale_redirect = 1;
