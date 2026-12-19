@@ -574,7 +574,7 @@ static int me_validate_published_tree_fast(void) {
     /* A metadata-only change was confirmed to contain the canonical bytes.
      * Refresh the cache; if writing fails, the same file is rechecked next run. */
     if (cache_dirty && !me_write_published_cache())
-        debugPrintf("[me] WARNING: could not refresh published validation cache\\n");
+        debugPrintf("[me] WARNING: could not refresh published validation cache\n");
     return 1;
 }
 
