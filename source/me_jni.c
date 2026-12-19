@@ -79,9 +79,44 @@ static void me_asset_file_finalize(JObj *self) {
     self->p = NULL;
 }
 
+/* Resolve either the engine's published/ form or AssetManager's
+ * relative strings/ form to the selected external string table. */
+static int me_localized_string_path(const char *path, char *out, size_t cap) {
+    if (!path || !out || !cap)
+        return 0;
+
+    const char *locale_path = NULL;
+    const char *published_marker = strstr(path, "published/strings/");
+    if (published_marker)
+        locale_path = published_marker + sizeof("published/strings/") - 1;
+    else if (!strncmp(path, "strings/", sizeof("strings/") - 1))
+        locale_path = path + sizeof("strings/") - 1;
+    else if (!strncmp(path, "assets/strings/", sizeof("assets/strings/") - 1))
+        locale_path = path + sizeof("assets/strings/") - 1;
+
+    if (!locale_path)
+        return 0;
+
+    const char *file_name = strchr(locale_path, '/');
+    if (!file_name || strcmp(file_name, "/masseffect.bin"))
+        return 0;
+
+    const char *selected_locale = me_selected_strings_locale();
+    if (!selected_locale || !strcmp(selected_locale, "ENG_US"))
+        return 0;
+
+    int n = snprintf(out, cap,
+                     "%s/assets/published/strings/%s/masseffect.bin",
+                     dcr_game_root(), selected_locale);
+    return n > 0 && (size_t)n < cap;
+}
+
 static int me_asset_path(const char *name, char *out, size_t cap) {
     if (!name || !*name || !out || cap == 0)
         return 0;
+
+    if (me_localized_string_path(name, out, cap))
+        return 1;
 
     const char *p = name;
     if (!strncmp(p, "appbundle:", 10)) {
@@ -163,7 +198,8 @@ static int me_asset_trace_worthy(const char *name) {
     return name && (strstr(name, "resource_Android.cfg") ||
                     strstr(name, "EASP.package") ||
                     strstr(name, "EASP1.package") ||
-                    strstr(name, "TextStyles_android.css"));
+                    strstr(name, "TextStyles_android.css") ||
+                    strstr(name, "masseffect.bin"));
 }
 
 static MeAssetFile *me_asset_open(const char *name) {
@@ -794,31 +830,15 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
         return real;
     }
 
-    /* Mass Effect's Android Gamepad build requests the ENG_US string-table
-     * path even when other translations are present. Redirect only the
-     * per-locale masseffect.bin file to the selected Switch language. */
-    const char *strings_marker = strstr(real, "/published/strings/");
-    if (strings_marker && !strncmp(real, root, root_len)) {
-        const char *locale_name = strings_marker + sizeof("/published/strings/") - 1;
-        const char *file_name = strchr(locale_name, '/');
-        if (file_name && !strcmp(file_name, "/masseffect.bin")) {
-            const char *selected_locale = me_selected_strings_locale();
-            if (selected_locale && strcmp(selected_locale, "ENG_US")) {
-                int n = snprintf(out, cap,
-                                 "%s/assets/published/strings/%s/masseffect.bin",
-                                 root, selected_locale);
-                if (n > 0 && (size_t)n < cap) {
-                    static int logged_locale_redirect;
-                    if (!logged_locale_redirect) {
-                        debugPrintf("[me/locale] redirect %.*s -> strings/%s/masseffect.bin\n",
-                                    (int)(file_name - locale_name), locale_name,
-                                    selected_locale);
-                        logged_locale_redirect = 1;
-                    }
-                    return out;
-                }
-            }
+    /* The game may request the same table through its POSIX path layer
+     * or its AssetManager shim. Use one resolver for both paths. */
+    if (me_localized_string_path(real, out, cap)) {
+        static int logged_locale_redirect;
+        if (!logged_locale_redirect) {
+            debugPrintf("[me/locale] redirected game string-table path -> %s\\n", out);
+            logged_locale_redirect = 1;
         }
+        return out;
     }
 
     const char *scheme = strstr(real, "appbundle:/");
