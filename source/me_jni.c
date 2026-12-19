@@ -94,9 +94,6 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
     if (bang)
         p = bang + 2;
 
-    if (me_localized_string_path(p, out, cap))
-        return 1;
-
     /* Some EASP/AssetManager callers pass the Horizon absolute path back to
      * Java (for example sdmc:/switch/masseffect_nx/assets/EASP/...). Strip the
      * device prefix and our own game root before treating the remainder as an
@@ -743,7 +740,8 @@ static jvalue me_app_data_get(JObj *self, const jvalue *args,
  */
 int dcr_path_traced(const char *path) {
     return path && (strstr(path, ".apk") ||
-                    strstr(path, "/system/fonts"));
+                    strstr(path, "/system/fonts") ||
+                    strstr(path, "/published/strings/"));
 }
 
 /* Last step of android32's Android-path translation. Keep appbundle:/ and the
