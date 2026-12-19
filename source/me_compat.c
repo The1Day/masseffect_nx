@@ -15,6 +15,7 @@
 
 #include "bionic.h"
 #include "dcr_path.h"
+#include "error.h"
 
 #include <sys/stat.h>
 
