@@ -15,9 +15,9 @@
 #include "dcr_setup.h"
 #include "dcr_path.h"
 #include "error.h"
+#include "me_published_manifest.h"
 
 #define ME_ASSETS_ZIP "assets.zip"
-#define ME_PUBLISHED_MANIFEST ".published.manifest"
 #define ME_PUBLISHED_PATH_MAX 494u
 #define ME_APK_ASSETS_PREFIX "assets/"
 #define ME_PUBLISHED_PREFIX "Android/data/com.ea.games.meinfiltrator_gamepad/published/"
@@ -348,9 +348,8 @@ void me_extract_apk_assets(RtSetupCtx *ctx) {
                 (unsigned)done, (unsigned long long)(total_bytes >> 20));
 }
 
-/* Count regular files recursively. A matching manifest must describe the
- * complete tree: a missing file is caught by its CRC check, and an extra file
- * is caught by comparing this count with the manifest entry count. */
+/* Count regular files recursively. The installed tree must contain exactly
+ * the canonical file set: missing, modified, and unexpected files all fail. */
 static int me_count_published_files(const char *directory, uint64_t *count) {
     DIR *dir = opendir(directory);
     if (!dir)
@@ -385,104 +384,113 @@ static int me_count_published_files(const char *directory, uint64_t *count) {
     return ok;
 }
 
-/* The manifest is a local reference generated from ZIP central-directory
- * metadata only after extraction. Its footer protects the record list itself
- * against truncation or accidental edits. Each game file is then checked
- * against its own size and CRC-32. */
-static int me_validate_published_manifest(void) {
-    char manifest_path[512], published_path[512];
-    rt_root_path(manifest_path, sizeof(manifest_path), ME_PUBLISHED_MANIFEST);
+static int me_find_published_expected(const char *relative) {
+    for (size_t i = 0; i < ME_PUBLISHED_EXPECTED_COUNT; i++)
+        if (!strcmp(relative, k_me_published_expected[i].path))
+            return (int)i;
+    return -1;
+}
+
+/* The reference data is compiled into the port and is independent of the
+ * supplied ZIP. Validate the complete installed tree against that reference. */
+static int me_validate_published_tree(void) {
+    char published_path[512];
     rt_root_path(published_path, sizeof(published_path), "assets/published");
 
-    FILE *f = fopen(manifest_path, "rb");
-    if (!f)
-        return 0;
+    uint64_t expected_bytes = 0;
+    for (size_t i = 0; i < ME_PUBLISHED_EXPECTED_COUNT; i++) {
+        const MePublishedExpectedFile *expected = &k_me_published_expected[i];
+        char relative_path[512], file_path[640];
+        int n = snprintf(relative_path, sizeof(relative_path),
+                         "assets/published/%s", expected->path);
+        if (n < 0 || (size_t)n >= sizeof(relative_path))
+            return 0;
 
-    char line[640];
-    int ok = fgets(line, sizeof(line), f) != NULL && !strcmp(line, "MEPUB1\n");
-    uint32_t records_crc = (uint32_t)mz_crc32(0, NULL, 0);
-    uint64_t total_bytes = 0, actual_files = 0;
-    unsigned records = 0;
-    int have_end = 0;
-
-    while (ok && fgets(line, sizeof(line), f)) {
-        size_t line_len = strlen(line);
-        if (!line_len || line[line_len - 1] != '\n') {
-            ok = 0;
-            break;
-        }
-
-        if (!strncmp(line, "END ", 4)) {
-            unsigned expected_count = 0;
-            unsigned long long expected_bytes = 0;
-            unsigned long expected_crc = 0;
-            if (sscanf(line, "END %u %llu %lx", &expected_count,
-                       &expected_bytes, &expected_crc) != 3 ||
-                expected_count != records || expected_bytes != total_bytes ||
-                expected_crc != (unsigned long)records_crc) {
-                ok = 0;
-                break;
-            }
-            have_end = 1;
-            break;
-        }
-
-        unsigned long expected_crc = 0;
-        unsigned long long expected_size = 0;
-        char relative[ME_PUBLISHED_PATH_MAX + 1];
-        if (sscanf(line, "%8lx %llu %511[^\n]", &expected_crc,
-                   &expected_size, relative) != 3 ||
-            !me_safe_zip_relative(relative)) {
-            ok = 0;
-            break;
-        }
-
-        char rel_path[512], file_path[640];
-        int n = snprintf(rel_path, sizeof(rel_path), "assets/published/%s", relative);
-        if (n < 0 || (size_t)n >= sizeof(rel_path)) {
-            ok = 0;
-            break;
-        }
-        rt_root_path(file_path, sizeof(file_path), rel_path);
+        rt_root_path(file_path, sizeof(file_path), relative_path);
         long actual_size = rt_file_size(file_path);
-        if (actual_size < 0 || (uint64_t)actual_size != (uint64_t)expected_size ||
-            rt_crc_of_file(file_path) != expected_crc) {
-            ok = 0;
-            break;
-        }
+        if (actual_size < 0 || (uint64_t)actual_size != expected->size ||
+            rt_crc_of_file(file_path) != (unsigned long)expected->crc32)
+            return 0;
 
-        records_crc = (uint32_t)mz_crc32(records_crc,
-                                         (const unsigned char *)line, line_len);
-        total_bytes += (uint64_t)expected_size;
-        records++;
+        expected_bytes += expected->size;
     }
 
-    if (ok && (!have_end || fgetc(f) != EOF))
-        ok = 0;
-    fclose(f);
-
-    if (!ok || records < ME_PUBLISHED_MIN_FILES ||
-        total_bytes < ME_PUBLISHED_MIN_BYTES ||
-        !me_check_published_sentinels())
+    uint64_t actual_files = 0;
+    if (!me_count_published_files(published_path, &actual_files) ||
+        actual_files != ME_PUBLISHED_EXPECTED_COUNT)
         return 0;
 
-    if (!me_count_published_files(published_path, &actual_files) ||
-        actual_files != records)
+    if (expected_bytes != ME_PUBLISHED_MIN_BYTES ||
+        !me_check_published_sentinels())
         return 0;
 
     return 1;
 }
 
+/* Check the ZIP's complete published/ file set against the compiled manifest
+ * before deleting or extracting anything. ZIP order, compression and other
+ * container metadata are intentionally irrelevant. */
+static int me_validate_published_archive(mz_zip_archive *zip) {
+    unsigned char *seen = calloc(ME_PUBLISHED_EXPECTED_COUNT, sizeof(*seen));
+    if (!seen)
+        return 0;
+
+    const mz_uint count = mz_zip_reader_get_num_files(zip);
+    size_t found = 0;
+    int ok = 1;
+
+    for (mz_uint i = 0; ok && i < count; i++) {
+        mz_zip_archive_file_stat info;
+        if (!mz_zip_reader_file_stat(zip, i, &info)) {
+            ok = 0;
+            break;
+        }
+
+        if (strncmp(info.m_filename, ME_PUBLISHED_PREFIX,
+                    sizeof(ME_PUBLISHED_PREFIX) - 1) || info.m_is_directory)
+            continue;
+
+        const char *relative = info.m_filename + sizeof(ME_PUBLISHED_PREFIX) - 1;
+        if (!me_safe_zip_relative(relative) ||
+            strlen(relative) > ME_PUBLISHED_PATH_MAX) {
+            ok = 0;
+            break;
+        }
+
+        int expected_index = me_find_published_expected(relative);
+        if (expected_index < 0 || seen[expected_index]) {
+            ok = 0;
+            break;
+        }
+
+        const MePublishedExpectedFile *expected =
+            &k_me_published_expected[expected_index];
+        if ((uint64_t)info.m_uncomp_size != expected->size ||
+            (uint32_t)info.m_crc32 != expected->crc32) {
+            ok = 0;
+            break;
+        }
+
+        seen[expected_index] = 1;
+        found++;
+    }
+
+    if (found != ME_PUBLISHED_EXPECTED_COUNT)
+        ok = 0;
+
+    free(seen);
+    return ok;
+}
+
 void me_extract_published(RtSetupCtx *ctx) {
-    char zip_path[512], published_path[512], manifest_path[512];
+    char zip_path[512], published_path[512];
     rt_root_path(zip_path, sizeof(zip_path), ME_ASSETS_ZIP);
     rt_root_path(published_path, sizeof(published_path), "assets/published");
-    rt_root_path(manifest_path, sizeof(manifest_path), ME_PUBLISHED_MANIFEST);
 
-    /* No archive is needed after a successful first install. Validate every
-     * file against the saved reference before deciding whether to ask for it. */
-    if (me_validate_published_manifest()) {
-        debugPrintf("[me] published/ tree matches its per-file manifest; assets.zip not needed\n");
+    /* A previously installed tree is trusted only while every expected file
+     * still matches the independent, compiled reference manifest. */
+    if (me_validate_published_tree()) {
+        debugPrintf("[me] published/ tree matches canonical manifest; assets.zip not needed\n");
         return;
     }
 
@@ -496,45 +504,16 @@ void me_extract_published(RtSetupCtx *ctx) {
     if (!mz_zip_reader_init_file(&zip, zip_path, 0))
         fatal_error("Could not open %s as a ZIP archive.", ME_ASSETS_ZIP);
 
-    const mz_uint count = mz_zip_reader_get_num_files(&zip);
-    mz_uint published_count = 0;
-    uint64_t published_bytes = 0;
-    int have_level_index = 0, have_weapons = 0;
-
-    for (mz_uint i = 0; i < count; i++) {
-        mz_zip_archive_file_stat info;
-        if (!mz_zip_reader_file_stat(&zip, i, &info)) {
-            mz_zip_reader_end(&zip);
-            fatal_error("Could not read file metadata from %s.", ME_ASSETS_ZIP);
-        }
-        if (strncmp(info.m_filename, ME_PUBLISHED_PREFIX, sizeof(ME_PUBLISHED_PREFIX) - 1) ||
-            info.m_is_directory)
-            continue;
-
-        const char *relative = info.m_filename + sizeof(ME_PUBLISHED_PREFIX) - 1;
-        if (!me_safe_zip_relative(relative) ||
-            strlen(relative) > ME_PUBLISHED_PATH_MAX) {
-            mz_zip_reader_end(&zip);
-            fatal_error("Unsafe or excessively long path in assets.zip: %s", info.m_filename);
-        }
-
-        published_count++;
-        published_bytes += info.m_uncomp_size;
-        if (!strcmp(relative, "data/level_index.prefabs.sb") && info.m_uncomp_size == 6101)
-            have_level_index = 1;
-        if (!strcmp(relative, "data/weapons.prefabs.sb") && info.m_uncomp_size == 28029)
-            have_weapons = 1;
-    }
-
-    if (published_count < ME_PUBLISHED_MIN_FILES ||
-        published_bytes < ME_PUBLISHED_MIN_BYTES ||
-        !have_level_index || !have_weapons) {
+    if (!me_validate_published_archive(&zip)) {
         mz_zip_reader_end(&zip);
-        fatal_error("%s does not contain the expected Mass Effect Gamepad published/ data "
-                    "(files=%u, bytes=%llu, level_index=%d, weapons=%d).",
-                    ME_ASSETS_ZIP, (unsigned)published_count,
-                    (unsigned long long)published_bytes, have_level_index, have_weapons);
+        fatal_error("%s does not match the canonical Mass Effect Gamepad published/ "
+                    "file manifest. No files were extracted; provide the matching "
+                    "Android Gamepad assets archive.", ME_ASSETS_ZIP);
     }
+
+    uint64_t published_bytes = 0;
+    for (size_t i = 0; i < ME_PUBLISHED_EXPECTED_COUNT; i++)
+        published_bytes += k_me_published_expected[i].size;
 
     struct statvfs space;
     if (statvfs(dcr_game_root(), &space) == 0) {
@@ -547,115 +526,62 @@ void me_extract_published(RtSetupCtx *ctx) {
         }
     }
 
-    /* One record needs at most 511 path bytes plus fixed metadata and newline. */
-    if ((size_t)published_count > (SIZE_MAX - 128u) / 576u) {
-        mz_zip_reader_end(&zip);
-        fatal_error("Too many files in %s to build a validation manifest.", ME_ASSETS_ZIP);
-    }
-    size_t manifest_capacity = (size_t)published_count * 576u + 128u;
-    char *manifest = malloc(manifest_capacity);
-    if (!manifest) {
-        mz_zip_reader_end(&zip);
-        fatal_error("Not enough memory to prepare the published-data manifest.");
-    }
-    size_t manifest_used = 0;
-    int header_len = snprintf(manifest, manifest_capacity, "MEPUB1\n");
-    if (header_len < 0 || (size_t)header_len >= manifest_capacity) {
-        free(manifest);
-        mz_zip_reader_end(&zip);
-        fatal_error("Could not initialize the published-data manifest.");
-    }
-    manifest_used = (size_t)header_len;
-    uint32_t records_crc = (uint32_t)mz_crc32(0, NULL, 0);
-
-    debugPrintf("[me] assets.zip: %u published files, %llu MB uncompressed\n",
-                (unsigned)published_count,
+    debugPrintf("[me] assets.zip matches canonical manifest: %u files, %llu MB uncompressed\n",
+                (unsigned)ME_PUBLISHED_EXPECTED_COUNT,
                 (unsigned long long)(published_bytes >> 20));
 
+    /* Remove the old tree only after the entire replacement archive has
+     * passed its independent path/size/CRC manifest check. */
     if (!me_remove_tree(published_path)) {
-        free(manifest);
         mz_zip_reader_end(&zip);
         fatal_error("Could not replace the old assets/published directory.");
     }
 
+    const mz_uint count = mz_zip_reader_get_num_files(&zip);
     mz_uint done = 0;
     for (mz_uint i = 0; i < count; i++) {
         mz_zip_archive_file_stat info;
         if (!mz_zip_reader_file_stat(&zip, i, &info)) {
-            free(manifest);
             mz_zip_reader_end(&zip);
             fatal_error("Could not read file metadata from %s.", ME_ASSETS_ZIP);
         }
-        if (strncmp(info.m_filename, ME_PUBLISHED_PREFIX, sizeof(ME_PUBLISHED_PREFIX) - 1) ||
-            info.m_is_directory)
+        if (strncmp(info.m_filename, ME_PUBLISHED_PREFIX,
+                    sizeof(ME_PUBLISHED_PREFIX) - 1) || info.m_is_directory)
             continue;
 
         const char *relative = info.m_filename + sizeof(ME_PUBLISHED_PREFIX) - 1;
         char rel_dst[512], dst[640];
         int n = snprintf(rel_dst, sizeof(rel_dst), "assets/published/%s", relative);
         if (n < 0 || (size_t)n >= sizeof(rel_dst)) {
-            free(manifest);
             mz_zip_reader_end(&zip);
             fatal_error("Mass Effect asset path is too long: %s", relative);
         }
         rt_root_path(dst, sizeof(dst), rel_dst);
 
         int p0 = ctx->p0 + (int)((uint64_t)done * (uint64_t)(ctx->p1 - ctx->p0) /
-                                 published_count);
+                                 ME_PUBLISHED_EXPECTED_COUNT);
         int p1 = ctx->p0 + (int)((uint64_t)(done + 1) * (uint64_t)(ctx->p1 - ctx->p0) /
-                                 published_count);
+                                 ME_PUBLISHED_EXPECTED_COUNT);
         if (rt_setup_extract_entry(&zip, (int)i, dst,
                                    "Installing Mass Effect published data", p0, p1) != 0) {
-            free(manifest);
             mz_zip_reader_end(&zip);
             fatal_error("Could not extract Mass Effect asset %s.", relative);
         }
-
-        size_t remaining = manifest_capacity - manifest_used;
-        int line_len = snprintf(manifest + manifest_used, remaining,
-                                "%08lx %llu %s\n",
-                                (unsigned long)info.m_crc32,
-                                (unsigned long long)info.m_uncomp_size, relative);
-        if (line_len < 0 || (size_t)line_len >= remaining) {
-            free(manifest);
-            mz_zip_reader_end(&zip);
-            fatal_error("Published-data manifest exceeded its allocated size.");
-        }
-        records_crc = (uint32_t)mz_crc32(records_crc,
-                                         (const unsigned char *)(manifest + manifest_used),
-                                         (size_t)line_len);
-        manifest_used += (size_t)line_len;
         done++;
     }
     mz_zip_reader_end(&zip);
 
-    int footer_len = snprintf(manifest + manifest_used,
-                              manifest_capacity - manifest_used,
-                              "END %u %llu %08lx\n", (unsigned)done,
-                              (unsigned long long)published_bytes,
-                              (unsigned long)records_crc);
-    if (footer_len < 0 || (size_t)footer_len >= manifest_capacity - manifest_used) {
-        free(manifest);
-        fatal_error("Could not finish the published-data manifest.");
-    }
-    manifest_used += (size_t)footer_len;
-
-    if (!rt_write_atomic(manifest_path, manifest, manifest_used)) {
-        free(manifest);
-        fatal_error("Could not save the published-data validation manifest. "
-                    "%s was kept for retry.", ME_ASSETS_ZIP);
-    }
-    free(manifest);
-
-    if (!me_validate_published_manifest())
-        fatal_error("The extracted Mass Effect published/ data failed full per-file "
-                    "validation. %s was kept for repair.", ME_ASSETS_ZIP);
+    /* Validate actual bytes on disk, not only ZIP central-directory metadata.
+     * Keep assets.zip if extraction was incomplete or any output is damaged. */
+    if (done != ME_PUBLISHED_EXPECTED_COUNT || !me_validate_published_tree())
+        fatal_error("The extracted Mass Effect published/ data failed canonical "
+                    "per-file validation. %s was kept for repair.", ME_ASSETS_ZIP);
 
     if (unlink(zip_path) != 0) {
         debugPrintf("[me] WARNING: validated published data, but could not delete %s\n",
                     ME_ASSETS_ZIP);
     } else {
-        debugPrintf("[me] validated %u published files and removed %s\n",
+        debugPrintf("[me] validated %u canonical published files and removed %s\n",
                     (unsigned)done, ME_ASSETS_ZIP);
     }
 }
