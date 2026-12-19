@@ -18,7 +18,7 @@
 
 #define ME_ASSETS_ZIP "assets.zip"
 #define ME_PUBLISHED_MANIFEST ".published.manifest"
-#define ME_PUBLISHED_PATH_MAX 511u
+#define ME_PUBLISHED_PATH_MAX 494u
 #define ME_APK_ASSETS_PREFIX "assets/"
 #define ME_PUBLISHED_PREFIX "Android/data/com.ea.games.meinfiltrator_gamepad/published/"
 #define ME_PUBLISHED_MIN_FILES 1000u
