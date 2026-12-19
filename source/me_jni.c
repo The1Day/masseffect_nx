@@ -96,7 +96,7 @@ static int me_asset_path(const char *name, char *out, size_t cap) {
         p = bang + 2;
 
     /* Some EASP/AssetManager callers pass the Horizon absolute path back to
-     * Java (for example sdmc:/switch/masseffect_nx/assets/EASP/...). Strip the
+     * Java (for example sdmc:/switch/meinfiltrator_nx/assets/EASP/...). Strip the
      * device prefix and our own game root before treating the remainder as an
      * APK-relative asset name. The old code re-rooted the complete absolute
      * path below assets/ and could never open these files.
