@@ -2,8 +2,8 @@
 APP_TITLE    := Mass Effect: Infiltrator
 APP_AUTHOR   := The1Day
 APP_VERSION  := 0.1.2
-TARGET       := masseffect_nx
-PORT_PAYLOAD := masseffect_nx
+TARGET       := meinfiltrator_nx
+PORT_PAYLOAD := meinfiltrator_nx
 
 TOPDIR ?= $(CURDIR)
 A32    ?= $(TOPDIR)/../runtime
