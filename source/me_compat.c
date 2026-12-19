@@ -14,6 +14,9 @@
 #include <switch.h>
 
 #include "bionic.h"
+#include "dcr_path.h"
+
+#include <sys/stat.h>
 
 /* ---------------------------------------------------------------- atomics
  * Signatures and return values match Android bionic's legacy sys/atomics.h:
@@ -91,7 +94,72 @@ static char g_me_tz_daylight[16] = "UTC";
 long b_timezone = 0; /* seconds west of UTC */
 char *b_tzname[2] = {g_me_tz_standard, g_me_tz_daylight};
 
+/* The Gamepad build normally asks EA's string system for ENG_US even
+ * though the cache also contains other locale folders. Select the best
+ * available translation from Switch system settings and let port_path_fixup()
+ * redirect the ENG_US string-table open to this folder. No game data is copied
+ * or modified on disk.
+ */
+static char g_me_strings_locale[8] = "ENG_US";
+static char g_me_switch_language[9] = "en";
+
+static const char *me_locale_for_switch_language(const char *language) {
+  if (!strcmp(language, "ja")) return "JPN_JP";
+  if (!strcmp(language, "fr") || !strcmp(language, "fr-CA")) return "FRE_FR";
+  if (!strcmp(language, "de")) return "GER_DE";
+  if (!strcmp(language, "it")) return "ITA_IT";
+  if (!strcmp(language, "es") || !strcmp(language, "es-419")) return "SPA_ES";
+  if (!strcmp(language, "zh-CN") || !strcmp(language, "zh-Hans")) return "CHS_CN";
+  if (!strcmp(language, "ko")) return "KOR_KR";
+  if (!strcmp(language, "ru")) return "RUS_RU";
+  /* The cache contains no exact match for en, zh-TW/Hant, nl, pt-BR,
+   * Polish, Thai, or other system languages. They use the English table. */
+  return "ENG_US";
+}
+
+static void me_select_strings_locale(void) {
+  u64 language_code = 0;
+  Result rc = setInitialize();
+  if (R_FAILED(rc)) {
+    debugPrintf("[me/locale] settings service unavailable; using ENG_US\\n");
+    return;
+  }
+
+  rc = setGetSystemLanguage(&language_code);
+  setExit();
+  if (R_FAILED(rc)) {
+    debugPrintf("[me/locale] could not read Switch language; using ENG_US\\n");
+    return;
+  }
+
+  char language[sizeof(language_code) + 1];
+  memcpy(language, &language_code, sizeof(language_code));
+  language[sizeof(language_code)] = '\0';
+  snprintf(g_me_switch_language, sizeof(g_me_switch_language), "%s", language);
+
+  const char *candidate = me_locale_for_switch_language(language);
+  char path[512];
+  int n = snprintf(path, sizeof(path), "%s/assets/published/strings/%s/masseffect.bin",
+                   dcr_game_root(), candidate);
+  struct stat st;
+  if (n <= 0 || (size_t)n >= sizeof(path) ||
+      stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+    debugPrintf("[me/locale] strings/%s/masseffect.bin unavailable; falling back to ENG_US\\n",
+                candidate);
+    candidate = "ENG_US";
+  }
+
+  snprintf(g_me_strings_locale, sizeof(g_me_strings_locale), "%s", candidate);
+  debugPrintf("[me/locale] Switch language=%s; string table=published/strings/%s/masseffect.bin\\n",
+              g_me_switch_language, g_me_strings_locale);
+}
+
+const char *me_selected_strings_locale(void) {
+  return g_me_strings_locale;
+}
+
 void me_compat_init(void) {
+  me_select_strings_locale();
   uint64_t now_utc = 0;
   TimeCalendarTime calendar;
   TimeCalendarAdditionalInfo additional;
