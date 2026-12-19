@@ -3,9 +3,9 @@
 #define MASSEFFECT_PORT_CONFIG_H
 
 #define PORT_TITLE   "Mass Effect: Infiltrator"
-#define PORT_NAME    "masseffect_nx"
+#define PORT_NAME    "meinfiltrator_nx"
 #define PORT_PACKAGE "com.ea.games.meinfiltrator_gamepad"
-#define PORT_BANNER  "masseffect_nx: Mass Effect: Infiltrator (Gamepad, ARM32)"
+#define PORT_BANNER  "meinfiltrator_nx: Mass Effect: Infiltrator (Gamepad, ARM32)"
 #define PORT_ABI_DIR "lib/armeabi/"
 
 #define PORT_APK_DESC "Mass Effect: Infiltrator v1.0.58 Gamepad"
