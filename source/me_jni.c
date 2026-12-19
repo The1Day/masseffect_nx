@@ -812,7 +812,10 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
     const char *published = NULL;
     if (!strncmp(real, root, root_len)) {
         const char *tail = real + root_len;
-        if (!strncmp(tail, "/published", 10) &&
+        if (!strncmp(tail, "/assets/published", 17) &&
+            (tail[17] == '/' || tail[17] == '\0'))
+            published = tail + 17;
+        else if (!strncmp(tail, "/published", 10) &&
             (tail[10] == '/' || tail[10] == '\0'))
             published = tail + 10;
         else if (!strncmp(tail, "/data/files/published", 21) &&
@@ -868,7 +871,7 @@ const char *port_path_fixup(const char *real, char *out, size_t cap) {
                 int n = snprintf(out, cap, "%s/assets/published%s",
                                  root, localized_suffix);
                 if (n > 0 && (size_t)n < cap) {
-                    debugPrintf("[me/locale] string table ENG_US -> %s\\n",
+                    debugPrintf("[me/locale] string table ENG_US -> %s\n",
                                 strings_directory);
                     return out;
                 }
