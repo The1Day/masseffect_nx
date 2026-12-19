@@ -621,7 +621,7 @@ void me_extract_published(RtSetupCtx *ctx) {
      * successful full CRC validation. Also clean up an archive left behind
      * by an earlier run that already had a valid published/ tree. */
     if (me_validate_published_tree_fast()) {
-        debugPrintf("[me] published/ tree metadata unchanged; full CRC scan skipped\\n");
+        debugPrintf("[me] published/ tree metadata unchanged; full CRC scan skipped\n");
         me_remove_published_archive(zip_path);
         return;
     }
@@ -629,9 +629,9 @@ void me_extract_published(RtSetupCtx *ctx) {
     /* A missing/changed cache requires a full content check. If the bytes are
      * still canonical (for example, only timestamps changed), refresh it. */
     if (me_validate_published_tree()) {
-        debugPrintf("[me] published/ tree content matches canonical manifest; refreshing cache\\n");
+        debugPrintf("[me] published/ tree content matches canonical manifest; refreshing cache\n");
         if (!me_write_published_cache())
-            debugPrintf("[me] WARNING: could not update published validation cache\\n");
+            debugPrintf("[me] WARNING: could not update published validation cache\n");
         me_remove_published_archive(zip_path);
         return;
     }
@@ -721,8 +721,8 @@ void me_extract_published(RtSetupCtx *ctx) {
 
     if (!me_write_published_cache())
         debugPrintf("[me] WARNING: could not write published validation cache; "
-                    "the next launch will perform a full CRC scan\\n");
+                    "the next launch will perform a full CRC scan\n");
 
-    debugPrintf("[me] validated %u canonical published files\\n", (unsigned)done);
+    debugPrintf("[me] validated %u canonical published files\n", (unsigned)done);
     me_remove_published_archive(zip_path);
 }
