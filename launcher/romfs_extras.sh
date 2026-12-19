@@ -29,5 +29,5 @@ copy_if_changed "$FONT_DIR/NOTICE.md" "$ROMFS/me_DroidSans_NOTICE.md"
 # launcher.mk's NRO target depends on the ELF, not arbitrary ROMFS files.
 # Remove the previous NRO when any extra changes so make repacks its ROMFS.
 if [ "$changed" -eq 1 ]; then
-    rm -f "$HERE/masseffect_nx.nro"
+    rm -f "$HERE/meinfiltrator_nx.nro"
 fi
