@@ -44,7 +44,7 @@ Keep the APK and external game data outside this repository. Do not upload them 
 3. In sphaira: **Homebrew › Mass Effect: Infiltrator › Install Forwarder**.
 4. Start the new icon on the HOME menu. On first start, the port checks every file in `assets.zip` against its built-in per-file reference manifest, extracts the data, verifies the extracted files, and only then deletes `assets.zip`. This takes a few minutes.
 
-The port verifies the installed `published/` data against the same reference on subsequent starts. If files are missing or damaged, copy the matching original `assets.zip` back into `sd:/switch/masseffect_nx/` and start the icon again; the data will be re-extracted and checked before the archive is removed. ZIP compression, entry order and timestamps do not matter, but the contents of every published file must match the expected Android Gamepad build.
+On subsequent starts, the port checks the installed `published/` file sizes and filesystem timestamps against a cache created only after a successful full CRC validation. If metadata changes or the cache is missing, it performs a full per-file CRC check and refreshes the cache when the contents are still correct. This avoids reading the entire ~554 MB data set on every launch. If files are missing or damaged, copy the matching original `assets.zip` back into `sd:/switch/masseffect_nx/` and start the icon again; the data will be re-extracted and checked before the archive is removed. ZIP compression, entry order and timestamps inside the archive do not matter, but the contents of every published file must match the expected Android Gamepad build.
 
 To update, replace the NRO in the folder and start the icon: the port updates itself.
 
