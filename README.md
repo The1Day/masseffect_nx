@@ -29,6 +29,8 @@ lib/armeabi/libMassEffect.so
 SHA1 ea58b733d3d267ab639431b50539542faa43f0d0
 ```
 
+The port selects the localized `strings/<LOCALE>/masseffect.bin` table using the Switch system language and redirects the game’s normal English string-table lookup without modifying the extracted files. Available translations are Japanese, English, French, German, Italian, Spanish, Simplified Chinese, Korean and Russian. Languages without a matching table fall back to English.
+
 The port expects the Android Gamepad edition and its package-specific published data (assets.zip). The expected external directory is:
 
 ```text
