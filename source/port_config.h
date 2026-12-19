@@ -4,6 +4,8 @@
 
 #define PORT_TITLE   "Mass Effect: Infiltrator"
 #define PORT_NAME    "meinfiltrator_nx"
+/* Preserve user data from the previous SD-card folder name. */
+#define PORT_OLD_ROOT_PATHS "/switch/masseffect_nx"
 #define PORT_PACKAGE "com.ea.games.meinfiltrator_gamepad"
 #define PORT_BANNER  "meinfiltrator_nx: Mass Effect: Infiltrator (Gamepad, ARM32)"
 #define PORT_ABI_DIR "lib/armeabi/"
