@@ -298,7 +298,7 @@ void port_focus_gained(void) {
 
 const char *port_apk_help(void) {
     return "Place your own Mass Effect: Infiltrator Gamepad APK in "
-           "/switch/masseffect_nx/. Also copy the user-supplied assets.zip "
+           "/switch/meinfiltrator_nx/. Also copy the user-supplied assets.zip "
            "containing Android/data/com.ea.games.meinfiltrator_gamepad/published/ "
            "into the same folder. The port extracts it into assets/published/.";
 }
