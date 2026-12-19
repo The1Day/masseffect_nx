@@ -473,7 +473,7 @@ static int me_write_published_cache(void) {
 
         size_t remaining = capacity - used;
         int line_len = snprintf(cache + used, remaining,
-                                "%llu %lld %lld %s\\n",
+                                "%llu %lld %lld %s\n",
                                 (unsigned long long)expected->size,
                                 (long long)st.st_mtime, (long long)st.st_ctime,
                                 expected->path);
@@ -509,7 +509,7 @@ static int me_validate_published_tree_fast(void) {
         char cached_path[ME_PUBLISHED_PATH_MAX + 1];
 
         if (!fgets(line, sizeof(line), f) ||
-            sscanf(line, "%llu %lld %lld %494[^\\n]",
+            sscanf(line, "%llu %lld %lld %494[^\n]",
                    &cached_size, &cached_mtime, &cached_ctime, cached_path) != 4 ||
             cached_size != (unsigned long long)expected->size ||
             strcmp(cached_path, expected->path)) {
@@ -550,9 +550,9 @@ static int me_validate_published_tree_fast(void) {
 
 static void me_remove_published_archive(const char *zip_path) {
     if (unlink(zip_path) == 0) {
-        debugPrintf("[me] removed no-longer-needed %s\\n", ME_ASSETS_ZIP);
+        debugPrintf("[me] removed no-longer-needed %s\n", ME_ASSETS_ZIP);
     } else if (errno != ENOENT) {
-        debugPrintf("[me] WARNING: could not remove %s (errno=%d)\\n",
+        debugPrintf("[me] WARNING: could not remove %s (errno=%d)\n",
                     ME_ASSETS_ZIP, errno);
     }
 }
