@@ -101,66 +101,123 @@ char *b_tzname[2] = {g_me_tz_standard, g_me_tz_daylight};
  * redirect the ENG_US string-table open to this folder. No game data is copied
  * or modified on disk.
  */
-static char g_me_strings_locale[8] = "ENG_US";
-static char g_me_switch_language[9] = "en";
+typedef struct MeLocaleChoice {
+  const char *switch_code;
+  const char *language;
+  const char *locale;
+  const char *strings_directory;
+} MeLocaleChoice;
 
-static const char *me_locale_for_switch_language(const char *language) {
-  if (!strcmp(language, "ja")) return "JPN_JP";
-  if (!strcmp(language, "fr") || !strcmp(language, "fr-CA")) return "FRE_FR";
-  if (!strcmp(language, "de")) return "GER_DE";
-  if (!strcmp(language, "it")) return "ITA_IT";
-  if (!strcmp(language, "es") || !strcmp(language, "es-419")) return "SPA_ES";
-  if (!strcmp(language, "zh-CN") || !strcmp(language, "zh-Hans")) return "CHS_CN";
-  if (!strcmp(language, "ko")) return "KOR_KR";
-  if (!strcmp(language, "ru")) return "RUS_RU";
-  /* The cache contains no exact match for en, zh-TW/Hant, nl, pt-BR,
-   * Polish, Thai, or other system languages. They use the English table. */
-  return "ENG_US";
+static const MeLocaleChoice k_me_english_locale = {
+  "en-US", "en", "en_US", "ENG_US"
+};
+
+/* The Gamepad package contains one translation set for each of these
+ * languages. Region variants share the package's available translation. */
+static const MeLocaleChoice k_me_locale_choices[] = {
+  {"ja",       "ja", "ja_JP", "JPN_JP"},
+  {"en-US",    "en", "en_US", "ENG_US"},
+  {"en-GB",    "en", "en_US", "ENG_US"},
+  {"fr",       "fr", "fr_FR", "FRE_FR"},
+  {"fr-CA",    "fr", "fr_FR", "FRE_FR"},
+  {"de",       "de", "de_DE", "GER_DE"},
+  {"it",       "it", "it_IT", "ITA_IT"},
+  {"es",       "es", "es_ES", "SPA_ES"},
+  {"es-419",   "es", "es_ES", "SPA_ES"},
+  {"zh-CN",    "zh", "zh_CN", "CHS_CN"},
+  {"zh-Hans",  "zh", "zh_CN", "CHS_CN"},
+  {"ko",       "ko", "ko_KR", "KOR_KR"},
+  {"ru",       "ru", "ru_RU", "RUS_RU"},
+};
+
+static char g_me_switch_language[9] = "en-US";
+static char g_me_game_language[3] = "en";
+static char g_me_game_locale[16] = "en_US";
+static char g_me_strings_directory[8] = "ENG_US";
+
+static const MeLocaleChoice *me_find_locale_choice(const char *language) {
+  for (size_t i = 0;
+       i < sizeof(k_me_locale_choices) / sizeof(k_me_locale_choices[0]);
+       i++) {
+    if (!strcmp(language, k_me_locale_choices[i].switch_code))
+      return &k_me_locale_choices[i];
+  }
+  return NULL;
 }
 
-static void me_select_strings_locale(void) {
+static int me_strings_directory_available(const char *directory) {
+  char path[512];
+  int n = snprintf(path, sizeof(path),
+                   "%s/assets/published/strings/%s/masseffect.bin",
+                   dcr_game_root(), directory);
+  if (n <= 0 || (size_t)n >= sizeof(path))
+    return 0;
+
+  struct stat st;
+  return stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
+}
+
+static void me_select_system_locale(void) {
   u64 language_code = 0;
   Result rc = setInitialize();
   if (R_FAILED(rc)) {
-    debugPrintf("[me/locale] settings service unavailable; using ENG_US\n");
+    debugPrintf("[me/locale] settings service unavailable; using English\n");
     return;
   }
 
   rc = setGetSystemLanguage(&language_code);
   setExit();
   if (R_FAILED(rc)) {
-    debugPrintf("[me/locale] could not read Switch language; using ENG_US\n");
+    debugPrintf("[me/locale] could not read Switch language; using English\n");
     return;
   }
 
-  char language[sizeof(language_code) + 1];
-  memcpy(language, &language_code, sizeof(language_code));
-  language[sizeof(language_code)] = '\0';
-  snprintf(g_me_switch_language, sizeof(g_me_switch_language), "%s", language);
-
-  const char *candidate = me_locale_for_switch_language(language);
-  char path[512];
-  int n = snprintf(path, sizeof(path), "%s/assets/published/strings/%s/masseffect.bin",
-                   dcr_game_root(), candidate);
-  struct stat st;
-  if (n <= 0 || (size_t)n >= sizeof(path) ||
-      stat(path, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
-    debugPrintf("[me/locale] strings/%s/masseffect.bin unavailable; falling back to ENG_US\n",
-                candidate);
-    candidate = "ENG_US";
+  char switch_language[sizeof(language_code) + 1];
+  memcpy(switch_language, &language_code, sizeof(language_code));
+  switch_language[sizeof(language_code)] = '\0';
+  if (!switch_language[0]) {
+    debugPrintf("[me/locale] Switch returned an empty language; using English\n");
+    return;
   }
 
-  snprintf(g_me_strings_locale, sizeof(g_me_strings_locale), "%s", candidate);
-  debugPrintf("[me/locale] Switch language=%s; string table=published/strings/%s/masseffect.bin\n",
-              g_me_switch_language, g_me_strings_locale);
+  snprintf(g_me_switch_language, sizeof(g_me_switch_language), "%s",
+           switch_language);
+
+  const MeLocaleChoice *choice = me_find_locale_choice(switch_language);
+  if (!choice) {
+    debugPrintf("[me/locale] no Gamepad translation for %s; using English\n",
+                switch_language);
+    choice = &k_me_english_locale;
+  }
+
+  if (!me_strings_directory_available(choice->strings_directory)) {
+    debugPrintf("[me/locale] strings/%s/masseffect.bin unavailable; using English\n",
+                choice->strings_directory);
+    choice = &k_me_english_locale;
+  }
+
+  snprintf(g_me_game_language, sizeof(g_me_game_language), "%s",
+           choice->language);
+  snprintf(g_me_game_locale, sizeof(g_me_game_locale), "%s",
+           choice->locale);
+  snprintf(g_me_strings_directory, sizeof(g_me_strings_directory), "%s",
+           choice->strings_directory);
+
+  debugPrintf("[me/locale] Switch=%s; game language=%s locale=%s; available strings=%s\n",
+              g_me_switch_language, g_me_game_language, g_me_game_locale,
+              g_me_strings_directory);
 }
 
-const char *me_selected_strings_locale(void) {
-  return g_me_strings_locale;
+const char *me_game_language(void) {
+  return g_me_game_language;
+}
+
+const char *me_game_locale(void) {
+  return g_me_game_locale;
 }
 
 void me_compat_init(void) {
-  me_select_strings_locale();
+  me_select_system_locale();
   uint64_t now_utc = 0;
   TimeCalendarTime calendar;
   TimeCalendarAdditionalInfo additional;
